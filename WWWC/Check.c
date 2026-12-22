@@ -113,7 +113,7 @@ static int GetHandleToIndex(HANDLE hHnd)
 {
 	int i;
 
-	if(CheckItemList == NULL){
+	if(CheckItemList == NULL || hHnd == NULL){
 		return -1;
 	}
 	for(i = 0;i < CheckListMax;i++){
@@ -140,7 +140,7 @@ static int GetSocketToIndex(UINT_PTR Soc)
 {
 	int i;
 
-	if(CheckItemList == NULL){
+	if(CheckItemList == NULL || Soc == 0 || Soc == INVALID_SOCKET){
 		return -1;
 	}
 	for(i = 0;i < CheckListMax;i++){
@@ -476,9 +476,11 @@ BOOL CheckIniProc(HWND hWnd, HTREEITEM hItem, int CheckFlag, int CheckType)
 		return FALSE;
 	}
 
-	gCheckType |= CheckType;
-
-	if(gCheckFlag != 1){
+	if(gCheckFlag == 1){
+		gCheckType |= CheckType;
+	}else{
+		int OldCheckType = gCheckType;
+		gCheckType |= CheckType;
 		//フォルダの内容を保存
 		SendMessage(hWnd, WM_FOLDER_SAVE, 0, 0);
 
@@ -488,6 +490,7 @@ BOOL CheckIniProc(HWND hWnd, HTREEITEM hItem, int CheckFlag, int CheckType)
 				if(str_match("*.dll", ToolList[i].FileName) == TRUE){
 					//ツールが -1 を返した場合はチェックを行わない
 					if(DllToolExec(hWnd, i, NULL, -1, TOOL_EXEC_CHECKSTART, gCheckType) == -1){
+						gCheckType = OldCheckType;
 						return FALSE;
 					}
 				}else{
@@ -783,6 +786,9 @@ static int CheckStartItem(HWND hWnd, struct TPITEM *tpItemInfo, int ProtocolInde
 
 	//チェック開始
 	case CHECK_SUCCEED:
+		if(CheckItemList == NULL || CheckListIndex < 0 || CheckListIndex >= CheckListMax){
+			return -1;
+		}
 		tpItemInfo->IconStatus = ST_CHECK;
 		*(CheckItemList + CheckListIndex) = tpItemInfo;
 		break;
@@ -1166,9 +1172,17 @@ void TimeoutItem(HWND hWnd)
 				continue;
 			}
 			if(ResultCheckStatus(hWnd, *(CheckItemList + i), ret) == TRUE){
+				if(CheckItemList == NULL){
+					return;
+				}
 				continue;
 			}
-			InitCheckItemList(hWnd, *(CheckItemList + i));
+			if(CheckItemList == NULL){
+				return;
+			}
+			if(*(CheckItemList + i) != NULL){
+				InitCheckItemList(hWnd, *(CheckItemList + i));
+			}
 		}
 	}
 }
