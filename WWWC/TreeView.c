@@ -316,6 +316,10 @@ HTREEITEM TreeView_AllocItem(HWND hTreeView, HTREEITEM pItem, HTREEITEM After, c
 	tpTreeInfo->Comment = NULL;
 
 	NewItem = TreeView_SetNewItem(hTreeView, Title, pItem, Icon, IconSel, (HTREEITEM)After);
+	if(NewItem == NULL){
+		GlobalFree(tpTreeInfo);
+		return NULL;
+	}
 
 	//ツリービューアイテムのlParamにツリー情報のアドレスをいれる
 	TreeView_SetlParam(hTreeView, NewItem, (LPARAM)tpTreeInfo);
@@ -612,6 +616,9 @@ HTREEITEM TreeView_FindItemPath(HWND hTreeView, HTREEITEM hItem, char *path)
 			}
 			*r = *p;
 		}else{
+			if(*(p + 1) == '\0'){
+				break;
+			}
 			*(r++) = *(p++);
 			*r = *p;
 		}
