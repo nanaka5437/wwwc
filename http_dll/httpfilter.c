@@ -92,10 +92,16 @@ static char *FindStr(char *buf, char *Str, int len, BOOL first, BOOL icase, char
 	for(p = q = buf; *p != '\0'; p++){
 		FilterWork++;
 		if(lag != NULL){
-			//p と同じ進み方で、len + 2 バイト以上手前の位置まで進める (UTF-8 文字境界を維持)
+			//p と同じ文字コード境界で、len + 2 バイト以上手前の位置まで進める
+			UINT acp = GetACP();
 			for(;;){
-				unsigned char uc = (unsigned char)*q;
-				int step = ((uc & 0x80) == 0) ? 1 : ((uc & 0xE0) == 0xC0) ? 2 : ((uc & 0xF0) == 0xE0) ? 3 : ((uc & 0xF8) == 0xF0) ? 4 : 1;
+				int step;
+				if(acp == CP_UTF8){
+					unsigned char uc = (unsigned char)*q;
+					step = ((uc & 0x80) == 0) ? 1 : ((uc & 0xE0) == 0xC0) ? 2 : ((uc & 0xF0) == 0xE0) ? 3 : ((uc & 0xF8) == 0xF0) ? 4 : 1;
+				}else{
+					step = (IsDBCSLeadByte((BYTE)*q) == TRUE && *(q + 1) != '\0') ? 2 : 1;
+				}
 				n = q + step;
 				if(n + len + 2 > p) break;
 				q = n;
@@ -305,7 +311,9 @@ static BOOL StrFilter(char *buf, char *sStr, char *eStr, int f, BOOL icase)
 		MoveMemory(s1, e1, lstrlen(e1) + 1);
 	}else{
 		//文字列の抽出
-		lstrcpyn(buf, s1, (int)(e1 - s1 + 1));
+		size_t n = (size_t)(e1 - s1);
+		MoveMemory(buf, s1, n);
+		buf[n] = '\0';
 	}
 	return TRUE;
 }
@@ -512,7 +520,7 @@ BOOL ReadFilterFile(char *cpath)
 	long FileSize;
 	int i;
 
-	if(lstrlen(cpath) >= BUFSIZE){
+	if(lstrlen(cpath) + 1 + lstrlen(FILE_FILTER) >= PATH_BUFSIZE){
 		return FALSE;
 	}
 	lstrcpy(fpath, cpath);
@@ -587,8 +595,10 @@ BOOL ReadFilterFile(char *cpath)
 				//除去
 				case 'D':
 				case 'd':
-				default:
 					(FilterInfo + i)->flag = 0;
+					break;
+
+				default:
 					break;
 
 				//抽出
@@ -695,6 +705,9 @@ __declspec(dllexport) int CALLBACK FilterReload(HWND hWnd, struct TPITEM **ToolI
 	char path[PATH_BUFSIZE];
 
 	if(type == TOOL_EXEC_PORP){
+		if(lstrlen(fpath) + 1 + lstrlen(FILE_FILTER) >= PATH_BUFSIZE){
+			return 0;
+		}
 		wsprintf(path, "%s\\%s", fpath, FILE_FILTER);
 		return ExecItem(hWnd, path, NULL);
 	}
