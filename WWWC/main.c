@@ -937,11 +937,15 @@ static BOOL InitWindow(HWND hWnd, BOOL StartFlag)
 
 	//ウィンドウ内のコントロールを作成
 	if(CreateControls(hWnd) == FALSE){
+		OLE_IDropTarget_RevokeDragDrop(hWnd);
+		WaitCursor(FALSE);
 		MessageBox(hWnd, EMSG_CREATECONTROL, APP_NAME, MB_OK | MB_ICONERROR);
 		return FALSE;
 	}
 	UpWnd = CreateDialogParam(g_hinst, MAKEINTRESOURCE(IDD_DIALOG_UP), NULL, UpMessageProc, 0);
 	if(UpWnd == NULL){
+		OLE_IDropTarget_RevokeDragDrop(hWnd);
+		WaitCursor(FALSE);
 		MessageBox(hWnd, EMSG_CREATEUPMSG, APP_NAME, MB_OK | MB_ICONERROR);
 		return FALSE;
 	}
@@ -1299,8 +1303,9 @@ static LRESULT CALLBACK MainProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPa
 		break;
 
 	case WM_COPYDATA:
-		//NULで終端された文字列のみ受け付ける
-		if(lParam == 0 || ((PCOPYDATASTRUCT)lParam)->lpData == NULL || ((PCOPYDATASTRUCT)lParam)->cbData == 0 ||
+		//WWWC 自身のマジック値と NUL 終端文字列のみ受け付ける
+		if(lParam == 0 || ((PCOPYDATASTRUCT)lParam)->dwData != 0x57575743 ||
+			((PCOPYDATASTRUCT)lParam)->lpData == NULL || ((PCOPYDATASTRUCT)lParam)->cbData == 0 ||
 			*((char *)((PCOPYDATASTRUCT)lParam)->lpData + ((PCOPYDATASTRUCT)lParam)->cbData - 1) != '\0'){
 			break;
 		}
@@ -2320,9 +2325,11 @@ static LRESULT CALLBACK MainProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPa
 			if(tpItemInfo->hItem == TreeView_GetSelection(GetDlgItem(hWnd, WWWC_TREE))){
 				//リストビューの更新
 				i = ListView_GetMemToIndex(GetDlgItem(hWnd, WWWC_LIST), tpItemInfo);
-				ListView_RedrawItems(GetDlgItem(hWnd, WWWC_LIST), i, i);
-				UpdateWindow(GetDlgItem(hWnd, WWWC_LIST));
-				ListView_RefreshItem(GetDlgItem(hWnd, WWWC_LIST));
+				if(i != -1){
+					ListView_RedrawItems(GetDlgItem(hWnd, WWWC_LIST), i, i);
+					UpdateWindow(GetDlgItem(hWnd, WWWC_LIST));
+					ListView_RefreshItem(GetDlgItem(hWnd, WWWC_LIST));
+				}
 			}
 		}
 		break;
@@ -2330,7 +2337,11 @@ static LRESULT CALLBACK MainProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPa
 	//WWWCのバージョン要求
 	case WM_GETVERSION:
 		if(lParam != 0){
-			lstrcpy((char *)lParam, APP_VERSION);
+			if(wParam > 0){
+				lstrcpyn((char *)lParam, APP_VERSION, (int)wParam);
+			}else{
+				lstrcpy((char *)lParam, APP_VERSION);
+			}
 		}
 		break;
 
@@ -2988,9 +2999,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 		return 0;
 	}
 
-	if((hMutex = OpenMutex(MUTEX_ALL_ACCESS, FALSE, MUTEX)) == NULL){
-		hMutex = CreateMutex(NULL, TRUE, MUTEX);
-	}else{
+	hMutex = CreateMutex(NULL, TRUE, MUTEX);
+	if(hMutex != NULL && GetLastError() == ERROR_ALREADY_EXISTS){
 		CloseHandle(hMutex);
 		hMutex = NULL;
 	}
@@ -3028,11 +3038,14 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 	// OLEの初期化を行う
 	if(OleInitialize(NULL) != S_OK){
 		MessageBox(NULL, EMSG_OLEINIT, APP_NAME, MB_OK | MB_ICONERROR);
+		if(hMutex != NULL) CloseHandle(hMutex);
 		return 0;
 	}
 	// WinSockの初期化を行う
 	if(!initWinsock()){
 		MessageBox(NULL, EMSG_WINSOCKINIT, APP_NAME, MB_OK | MB_ICONERROR);
+		OleUninitialize();
+		if(hMutex != NULL) CloseHandle(hMutex);
 		return 0;
 	}
 	//GetDiskFreeSpaceEx のアドレス取得
@@ -3078,6 +3091,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 		if(lpCmdLine != NULL && *lpCmdLine != TEXT('\0')){
 			COPYDATASTRUCT cpdata;
 
+			cpdata.dwData = 0x57575743;
 			cpdata.lpData = lpCmdLine;
 			cpdata.cbData = lstrlen(lpCmdLine) + 1;
 			SendMessage(hWnd, WM_COPYDATA, (WPARAM)NULL, (LPARAM)&cpdata);
