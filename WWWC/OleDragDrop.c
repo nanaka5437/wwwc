@@ -198,9 +198,7 @@ static HRESULT APIPRIVATE OLE_IDropTarget_Internal_SendMessage(LPDROPTARGET pThi
 	pdtn->ppt = ppt;					/* マウスポインタの位置 */
 	pdtn->grfKeyState = grfKeyState;	/* キー、マウスボタンの状態 */
 	pdtn->cfFormat = cfFormat;			/* クリップボードフォーマット */
-	if (pdo) {
-		pdtn->hMem = (cfFormat != 0) ? sm.hGlobal : NULL;			/* 実データ */
-	}
+	pdtn->hMem = (pdo && cfFormat != 0) ? sm.hGlobal : NULL;			/* 実データ */
 	pdtn->pdo = pdo;					/* IDataObject */
 	pdtn->dwAllowed = (pdwEffect != NULL) ? *pdwEffect : DROPEFFECT_NONE;	/* ドラッグ元が許可している効果 */
 
@@ -552,9 +550,16 @@ static HRESULT STDMETHODCALLTYPE OLE_IDataObject_QueryGetData(LPDATAOBJECT lpThi
 	CONST LPIDATAOBJECT_INTERNAL pdoi = (LPIDATAOBJECT_INTERNAL)lpThis;
 	UINT i;
 
+	if (pFormatetc == NULL) {
+		return E_INVALIDARG;
+	}
+	if (pFormatetc->dwAspect != DVASPECT_CONTENT || pFormatetc->lindex != -1) {
+		return ResultFromScode(DV_E_FORMATETC);
+	}
 	/* 要求されたクリップボードフォーマットが存在するか調べる */
 	for (i = 0; i < pdoi->m_numTypes; i++) {
-		if (pdoi->m_typeList[i].cfFormat == pFormatetc->cfFormat) {
+		if (pdoi->m_typeList[i].cfFormat == pFormatetc->cfFormat &&
+			(pdoi->m_typeList[i].tymed & pFormatetc->tymed) != 0) {
 			return S_OK;
 		}
 	}

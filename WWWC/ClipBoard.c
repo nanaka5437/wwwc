@@ -613,6 +613,7 @@ BOOL Clipboard_SetItemData(HWND hWnd, int mode)
 	hMem = Clipboard_Set_WF_ItemList(hWnd, mode, NULL);
 	if(hMem == NULL){
 		CloseClipboard();
+		CutItem = NULL;
 		return FALSE;
 	}
 	if(SetClipboardData(WWWC_ClipFormat, hMem) == NULL){
@@ -756,13 +757,16 @@ static BOOL CopyFolder(HWND hWnd, HTREEITEM hItem, char *FromPath, char *Name, i
 	if(DnDFlag & DND_RECY || hItem == RecyclerItem){
 		//既に存在するフォルダ名の場合は番号を付ける
 		i = 1;
-		lstrcpy(CopyName, DirName);
+		lstrcpyn(CopyName, DirName, BUFSIZE);
 		while(GetDirSerch(CopyPath) == TRUE){
+			if(lstrlen(Path) + 1 + lstrlen(DirName) + 12 >= BUFSIZE){
+				return FALSE;
+			}
 			wsprintf(CopyName, "%s_%d", DirName, i++);
 			wsprintf(CopyPath, "%s\\%s", Path, CopyName);
 		}
-		lstrcpy(DirName, CopyName);
-		lstrcpy(Name, CopyName);
+		lstrcpyn(DirName, CopyName, BUFSIZE);
+		lstrcpyn(Name, CopyName, BUFSIZE);
 	}
 	if(mode == FLAG_COPY){
 		//ディレクトリのコピー
@@ -971,6 +975,13 @@ static int StringToItem(HWND hWnd, HTREEITEM hItem, char *Data, int DnDFlag)
 		}
 
 		if(*buf == FLAG_COPY || *buf == FLAG_CUT){
+			if(tpDeleteItemList != NULL){
+				SaveItemList(hWnd, SourcePath, tpDeleteItemList, tpDeleteItemListCnt);
+				FreeItemList(tpDeleteItemList, tpDeleteItemListCnt, FALSE);
+				GlobalFree(tpDeleteItemList);
+				tpDeleteItemList = NULL;
+				tpDeleteItemListCnt = 0;
+			}
 			//編集フラグ + 移動元ファイル
 			t = buf + 1;
 			//パス

@@ -375,6 +375,7 @@ BOOL SetSubItemClipboardData(HWND hWnd)
 	//独自フォーマットの設定
 	if(SetClipboardData(WWWC_ClipFormat, hMem) == NULL){
 		ErrCode = GetLastError();
+		GlobalFree(hMem);
 		CloseClipboard();
 		ErrMsg(hWnd, ErrCode, NULL);
 		return FALSE;
@@ -384,7 +385,9 @@ BOOL SetSubItemClipboardData(HWND hWnd)
 	//(作成できない場合も続けてクリップボードを閉じる。WWWC形式は設定済みなので貼り付けはできる)
 	if(DragDrop_CreateDropFiles(hWnd, DnD_DirName) == TRUE){
 		if((hMemDrop = DragDrop_SetDropFileMem(hWnd)) != NULL){
-			SetClipboardData(CF_HDROP, hMemDrop);
+			if(SetClipboardData(CF_HDROP, hMemDrop) == NULL){
+				GlobalFree(hMemDrop);
+			}
 		}
 		FreeDropFiles();
 	}
@@ -392,7 +395,9 @@ BOOL SetSubItemClipboardData(HWND hWnd)
 	//フォルダのパス
 	hMemText = Clipboard_Set_TEXT(hWnd, NULL);
 	if((hMemText = TextMemToUnicode(hMemText)) != NULL){
-		SetClipboardData(CF_UNICODETEXT, hMemText);
+		if(SetClipboardData(CF_UNICODETEXT, hMemText) == NULL){
+			GlobalFree(hMemText);
+		}
 	}
 	CloseClipboard();
 	return TRUE;
