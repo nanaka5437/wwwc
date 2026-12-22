@@ -158,7 +158,8 @@ void InitUndo(HWND hWnd, char *path, HTREEITEM hItem, int mode)
 		CurUndo.FromItem = RecyclerItem;
 	}else{
 		//移動元のパスからTreeViewのアイテムを検索
-		if(lstrcmpni(path, CuDir, lstrlen(CuDir)) != 0){
+		if(lstrcmpni(path, CuDir, lstrlen(CuDir)) != 0 ||
+			(path[lstrlen(CuDir)] != '\0' && path[lstrlen(CuDir)] != '\\' && path[lstrlen(CuDir)] != '/')){
 			return;
 		}
 
