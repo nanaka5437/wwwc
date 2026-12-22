@@ -1134,6 +1134,8 @@ static INT_PTR CALLBACK ProtocolPropertyCheckProc(HWND hDlg, UINT uMsg, WPARAM w
 		case IDOK:
 			SendMessage(GetDlgItem(hDlg, IDC_EDIT_TIMEOUIT), WM_GETTEXT, BUFSIZE - 1, (LPARAM)buf);
 			TimeOut = atoi(buf);
+			if(TimeOut < 0) TimeOut = 0;
+			if(TimeOut > 86400) TimeOut = 86400;
 			CheckType = IsDlgButtonChecked(hDlg, IDC_CHECK_REQGET);
 
 			Proxy = (IsDlgButtonChecked(hDlg, IDC_RADIO_USEPROXY) == BST_CHECKED) ? PROXY_NAMED :
@@ -1141,10 +1143,13 @@ static INT_PTR CALLBACK ProtocolPropertyCheckProc(HWND hDlg, UINT uMsg, WPARAM w
 			SendMessage(GetDlgItem(hDlg, IDC_EDIT_PSERVER), WM_GETTEXT, BUFSIZE - 1, (LPARAM)pServer);
 			SendMessage(GetDlgItem(hDlg, IDC_EDIT_PPORT), WM_GETTEXT, BUFSIZE - 1, (LPARAM)buf);
 			pPort = atoi(buf);
+			if(pPort < 0) pPort = 0;
+			if(pPort > 65535) pPort = 65535;
 
 			pNoCache = IsDlgButtonChecked(hDlg, IDC_CHECK_NOCACHE);
 
 			pUsePass = IsDlgButtonChecked(hDlg, IDC_CHECK_USEPASS);
+			LockProxyPass();
 			SendMessage(GetDlgItem(hDlg, IDC_EDIT_USER), WM_GETTEXT, BUFSIZE - 1, (LPARAM)pUser);
 			SendMessage(GetDlgItem(hDlg, IDC_EDIT_PASS), WM_GETTEXT, BUFSIZE - 1, (LPARAM)pPass);
 
@@ -1165,10 +1170,11 @@ static INT_PTR CALLBACK ProtocolPropertyCheckProc(HWND hDlg, UINT uMsg, WPARAM w
 			wsprintf(buf, "%ld", pUsePass);
 			WritePrivateProfileString("PROXY", "pUsePass", buf, app_path);
 			WritePrivateProfileString("PROXY", "pUser", pUser, app_path);
-			if(EncodePassword(pPass, encpass, PASS_ENC_SIZE) == FALSE){
-				*encpass = '\0';
+			if(EncodePassword(pPass, encpass, PASS_ENC_SIZE) == TRUE){
+				WritePrivateProfileString("PROXY", "pPass", encpass, app_path);
 			}
-			WritePrivateProfileString("PROXY", "pPass", encpass, app_path);
+			SecureZeroMemory(encpass, sizeof(encpass));
+			UnlockProxyPass();
 			break;
 		}
 		break;
