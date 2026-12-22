@@ -11,6 +11,7 @@
 /* Include Files */
 #include <windows.h>
 #include <tchar.h>
+#include <limits.h>
 
 #include "String.h"
 
@@ -175,13 +176,13 @@ TCHAR *alloc_copy_n(const TCHAR *buf, const int size)
 {
 	TCHAR *ret;
 
-	if (buf == NULL) {
+	if (buf == NULL || size < 0 || size >= INT_MAX) {
 		return NULL;
 	}
-	if ((ret = (TCHAR *)mem_alloc(sizeof(TCHAR) * (size + 1))) == NULL) {
+	if ((ret = (TCHAR *)mem_alloc(sizeof(TCHAR) * ((size_t)size + 1))) == NULL) {
 		return NULL;
 	}
-	lstrcpyn(ret, buf, size);
+	lstrcpyn(ret, buf, size + 1);
 	return ret;
 }
 
