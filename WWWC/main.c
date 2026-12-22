@@ -604,6 +604,7 @@ static void RefreshIniFile(HWND hWnd)
 	GetProtocolInfo();
 
 	if(EndWindow(hWnd, 1, 1) == FALSE){
+		SetProtocolInfo();
 		WaitCursor(FALSE);
 		return;
 	}
@@ -616,6 +617,7 @@ static void RefreshIniFile(HWND hWnd)
 
 	ReTbButtonInfo();
 
+	FreeProtocol();
 	GetINI();
 	GetProtocolInfo();
 

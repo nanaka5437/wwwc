@@ -762,7 +762,7 @@ void GetProtocolInfo(void)
 		tpProtocol[0].IconIndex = 0;
 		tpProtocol[0].UpIconIndex = -1;
 		tpProtocol[0].Icon = 0;
-		tpProtocol[0].lib = LoadLibrary(tpProtocol[0].DLL);
+		tpProtocol[0].lib = NULL;
 	}else{
 		tpProtocol = (struct TP_PROTOCOL *)GlobalAlloc(GPTR, sizeof(struct TP_PROTOCOL) * ProtocolCnt);
 		if(tpProtocol == NULL){
