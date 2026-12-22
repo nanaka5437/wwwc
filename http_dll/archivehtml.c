@@ -65,7 +65,7 @@ static BOOL Buf_Reserve(ARCHIVE_BUF *b, long add)
 	if(b->err == TRUE){
 		return FALSE;
 	}
-	if(add < 0 || b->len + add + 1 > BUF_LIMIT){
+	if(add < 0 || b->len >= BUF_LIMIT || add > BUF_LIMIT - 1 - b->len){
 		b->err = TRUE;
 		return FALSE;
 	}
@@ -638,6 +638,10 @@ static int AttrAction(const char *tag, long tlen, ATTR *attr, int cnt, ATTR *a, 
 		if(EqualI(tag, tlen, "iframe") == TRUE && EqualI(a->name, a->nlen, "sandbox") == TRUE){
 			return A_DELETE;
 		}
+		//iframe の srcdoc 属性は書き換え対象外のため無効化する
+		if(EqualI(tag, tlen, "iframe") == TRUE && EqualI(a->name, a->nlen, "srcdoc") == TRUE){
+			return A_RENAME;
+		}
 		if(EqualI(a->name, a->nlen, "xlink:href") == TRUE){
 			return (a->val != NULL) ? A_URL : A_NONE;
 		}
@@ -1046,13 +1050,8 @@ char *Archive_RewriteHtml(const char *html, long len, const char *url, const cha
 			continue;
 		}
 
-		//JavaScript を保存しない場合は script 要素を削除する
+		//JavaScript を保存しない場合は script 要素を削除する (HTML5 では script の自己閉じは無効)
 		if(js == FALSE && EqualI(name, nlen, "script") == TRUE){
-			if(*(te - 2) == '/'){
-				//<script ... />
-				p = te;
-				continue;
-			}
 			q = FindEndTag(te, end, "script");
 			for(; q < end && *q != '>'; q++);
 			p = (q < end) ? q + 1 : end;
