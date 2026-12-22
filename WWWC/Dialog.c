@@ -77,11 +77,17 @@ static HPALETTE SetPalette(HWND hWnd, LPBITMAPINFOHEADER lpBi)
 	LPLOGPALETTE lpPal;
 	LPRGBQUAD lpRGB;
 	HANDLE hPal;
-	WORD i;
+	DWORD i;
 	DWORD dwClrUsed;
 	HPALETTE hPalette;
 
+	if(lpBi == NULL){
+		return NULL;
+	}
 	dwClrUsed = lpBi->biClrUsed;
+	if(dwClrUsed == 0 || dwClrUsed > 0xFFFF){
+		return NULL;
+	}
 
 	hPal = GlobalAlloc(GHND, sizeof(LOGPALETTE) + dwClrUsed * sizeof(PALETTEENTRY));
 	if(hPal == NULL){
@@ -192,21 +198,31 @@ static INT_PTR CALLBACK TitleProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lP
 		hFont = CreateListFont(CPTEXT_FONT, CPTEXT_FONTSIZE, DEFAULT_CHARSET);
 
 		//リソースからDIBを取得
+		mDIB_umi = NULL;
+		mDIB_txt = NULL;
+		mDIB_sign = NULL;
 		hRsrc = FindResource(g_hinst, MAKEINTRESOURCE(IDB_BITMAP_UMI), RT_BITMAP);
-		hMem = LoadResource(g_hinst, hRsrc);
-		mDIB_umi = (char *)LockResource(hMem);
+		if(hRsrc != NULL && (hMem = LoadResource(g_hinst, hRsrc)) != NULL){
+			mDIB_umi = (char *)LockResource(hMem);
+		}
 
 		hRsrc = FindResource(g_hinst, MAKEINTRESOURCE(IDB_BITMAP_TEXT), RT_BITMAP);
-		hMem = LoadResource(g_hinst, hRsrc);
-		mDIB_txt = (char *)LockResource(hMem);
+		if(hRsrc != NULL && (hMem = LoadResource(g_hinst, hRsrc)) != NULL){
+			mDIB_txt = (char *)LockResource(hMem);
+		}
 
 		hRsrc = FindResource(g_hinst, MAKEINTRESOURCE(IDB_BITMAP_SIGN), RT_BITMAP);
-		hMem = LoadResource(g_hinst, hRsrc);
-		mDIB_sign = (char *)LockResource(hMem);
+		if(hRsrc != NULL && (hMem = LoadResource(g_hinst, hRsrc)) != NULL){
+			mDIB_sign = (char *)LockResource(hMem);
+		}
 
 		//DIBからパレットを作成
-		pbi = (PBITMAPINFO)mDIB_umi;
-		hPalette = SetPalette(hDlg, (PBITMAPINFOHEADER)pbi);
+		if(mDIB_umi != NULL){
+			pbi = (PBITMAPINFO)mDIB_umi;
+			hPalette = SetPalette(hDlg, (PBITMAPINFOHEADER)pbi);
+		}else{
+			hPalette = NULL;
+		}
 
 		GetWindowRect(GetDesktopWindow(), (LPRECT)&DesktopRect);	//デスクトップのサイズ
 		SetWindowPos(hDlg, HWND_TOP,
@@ -254,8 +270,10 @@ static INT_PTR CALLBACK TitleProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lP
 		GetClientRect(hDlg, &DrawRect);
 
 		//DIBを描画
-		ShowStretchDIB(hdc, mDIB_umi, UMI_X, UMI_Y, ((PBITMAPINFOHEADER)mDIB_umi)->biWidth,
-			((PBITMAPINFOHEADER)mDIB_umi)->biHeight, 0, 0);
+		if(mDIB_umi != NULL){
+			ShowStretchDIB(hdc, mDIB_umi, UMI_X, UMI_Y, ((PBITMAPINFOHEADER)mDIB_umi)->biWidth,
+				((PBITMAPINFOHEADER)mDIB_umi)->biHeight, 0, 0);
+		}
 
 		//Copyrightの描画
 		SetTextColor(hdc, RGB(0, 0, 0));
@@ -265,11 +283,15 @@ static INT_PTR CALLBACK TitleProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lP
 		DrawText(hdc, APP_COPYRIGHT, lstrlen(APP_COPYRIGHT), &text_rect, DT_RIGHT | DT_WORDBREAK | DT_NOPREFIX);
 		SelectObject(hdc, hRetFont);
 
-		ShowStretchDIB(hdc, mDIB_sign, SIGN_X, SIGN_Y, ((PBITMAPINFOHEADER)mDIB_sign)->biWidth,
-			((PBITMAPINFOHEADER)mDIB_sign)->biHeight, 0, 0);
+		if(mDIB_sign != NULL){
+			ShowStretchDIB(hdc, mDIB_sign, SIGN_X, SIGN_Y, ((PBITMAPINFOHEADER)mDIB_sign)->biWidth,
+				((PBITMAPINFOHEADER)mDIB_sign)->biHeight, 0, 0);
+		}
 
-		ShowStretchDIB(hdc, mDIB_txt, TXT_X, TXT_Y, ((PBITMAPINFOHEADER)mDIB_txt)->biWidth,
-			((PBITMAPINFOHEADER)mDIB_txt)->biHeight, 0, 0);
+		if(mDIB_txt != NULL){
+			ShowStretchDIB(hdc, mDIB_txt, TXT_X, TXT_Y, ((PBITMAPINFOHEADER)mDIB_txt)->biWidth,
+				((PBITMAPINFOHEADER)mDIB_txt)->biHeight, 0, 0);
+		}
 
 		//以前のパレットに戻す
 		if(hTmpPalette != NULL){

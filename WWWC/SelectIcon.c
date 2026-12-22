@@ -84,6 +84,8 @@ static int SetListIcon(HWND hListView, char *path, int index)
 	if(IconList == NULL){
 		IconList = ImageList_Create(DpiScaleFor(hListView, LICONSIZE), DpiScaleFor(hListView, LICONSIZE), ILC_COLOR32 | ILC_MASK, 0, 0);
 		if(IconList == NULL){
+			SendMessage(hListView, WM_SETREDRAW, (WPARAM)TRUE, 0);
+			UpdateWindow(hListView);
 			return 0;
 		}
 		ImageList_SetBkColor(IconList, CLR_NONE);
@@ -224,7 +226,7 @@ int SelectIcon(HWND hWnd, char *path, int index)
 	icon_info.path = path;
 	icon_info.index = index;
 
-	if(DialogBoxParam(g_hinst, MAKEINTRESOURCE(IDD_DIALOG_SELECTICON), hWnd, SelectIconProc, (LPARAM)&icon_info) == FALSE){
+	if(DialogBoxParam(g_hinst, MAKEINTRESOURCE(IDD_DIALOG_SELECTICON), hWnd, SelectIconProc, (LPARAM)&icon_info) != TRUE){
 		return -1;
 	}
 	return icon_info.index;

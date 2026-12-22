@@ -384,7 +384,7 @@ BOOL SelectDll(HWND hWnd, char *DLLPath)
 	if(ret != IDYES){
 		return FALSE;
 	}
-	return (BOOL)DialogBoxParam(g_hinst, MAKEINTRESOURCE(IDD_DIALOG_SELECTDLL), hWnd, SelectDllProc, (LPARAM)FullPath);
+	return (DialogBoxParam(g_hinst, MAKEINTRESOURCE(IDD_DIALOG_SELECTDLL), hWnd, SelectDllProc, (LPARAM)FullPath) == TRUE) ? TRUE : FALSE;
 }
 
 /* End of source */
