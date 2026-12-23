@@ -225,7 +225,7 @@ static INT_PTR CALLBACK SelectFolderProc(HWND hDlg, UINT uMsg, WPARAM wParam, LP
 
 BOOL SelectFolder(HWND hWnd, char *ret)
 {
-	return (BOOL)DialogBoxParam(g_hinst, MAKEINTRESOURCE(IDD_DIALOG_SELECTFOLDER), hWnd, SelectFolderProc, (LPARAM)ret);
+	return (DialogBoxParam(g_hinst, MAKEINTRESOURCE(IDD_DIALOG_SELECTFOLDER), hWnd, SelectFolderProc, (LPARAM)ret) == TRUE) ? TRUE : FALSE;
 }
 
 /******************************************************************************
