@@ -675,3 +675,34 @@ Test-Case "long meta values are saved in full with the options after them" {
     Assert-Equal "0" $opt[8] "MD5 field"
   }
 }
+
+# Copy a folder as Explorer does (Set-Clipboard has no -Path in PowerShell 7)
+function Set-ClipboardFolder([string]$Path) {
+  Add-Type -AssemblyName System.Windows.Forms
+  $files = New-Object System.Collections.Specialized.StringCollection
+  [void]$files.Add($Path)
+  [Windows.Forms.Clipboard]::SetFileDropList($files)
+  Start-Sleep -Milliseconds 700      # other programs (clipboard history) open the clipboard after a change
+}
+
+Test-Case "a folder whose path is only the beginning of the data folder's name can be added" {
+  $e = New-TestEnv "feat-dropprefix" $BinDir
+  Set-Items $e @(ItemLine "top" (Url "/target"))
+  # the data folder is <dir>\data\<user>; <dir>\dat is another folder
+  $drop = Join-Path $e.Dir "dat"
+  New-Item -ItemType Directory -Force $drop | Out-Null
+  [IO.File]::WriteAllText((Join-Path $drop "a.url"), "[InternetShortcut]`r`nURL=$(Url '/target')`r`n")
+  [void](Start-Wwwc $e)
+  Select-TreeRoot $e "top"
+  Set-ClipboardFolder $drop
+  Send-Command $e $CMD_PASTE
+  Assert-True (Wait-Until { (Get-ListTitles $e) -contains "dat" } 5) "the folder is added ($((Get-ListTitles $e) -join ','))"
+  # a folder that contains the data folder is still refused
+  Set-ClipboardFolder (Join-Path $e.Dir "data")
+  Send-Command $e $CMD_PASTE
+  Assert-True (Wait-Until { @(Get-Dialogs $e).Count -gt 0 } 5) "the parent of the data folder is refused"
+  Get-Dialogs $e | ForEach-Object { [void][WwwcWin]::PostMessage($_.Handle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) }
+  Assert-True (Wait-Until { @(Get-Dialogs $e).Count -eq 0 } 5) "the message is closed"
+  Assert-True (-not ((Get-ListTitles $e) -contains "data")) "the parent of the data folder is not added"
+  Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+}
