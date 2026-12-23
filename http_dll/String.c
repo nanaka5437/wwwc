@@ -370,7 +370,14 @@ WCHAR *iStrCpyW(WCHAR *ret, char *buf)
 		return ret;
 	}
 	wlen = MultiByteToWideChar(CP_ACP, 0, buf, -1, NULL, 0);
-	MultiByteToWideChar(CP_ACP, 0, buf, -1, ret, wlen);
+	if (wlen <= 0) {
+		*ret = L'\0';
+		return ret;
+	}
+	if (MultiByteToWideChar(CP_ACP, 0, buf, -1, ret, wlen) <= 0) {
+		*ret = L'\0';
+		return ret;
+	}
 	return ret + wlen - 1;
 }
 
@@ -522,8 +529,15 @@ int GetURL(char *URL, char *server, char *path, int DefPort, char *user, char *p
 		MoveMemory(server, p, lstrlen(p) + 1);
 	}
 
-	/* サーバ名:ポート となっている場合は分割する */
-	for(p = server; *p != ':' && *p != '\0'; p++);
+	/* サーバ名:ポート となっている場合は分割する (IPv6 リテラル [::1]:port に対応) */
+	if(*server == '['){
+		for(p = server + 1; *p != ']' && *p != '\0'; p++);
+		if(*p == ']'){
+			p++;
+		}
+	}else{
+		for(p = server; *p != ':' && *p != '\0'; p++);
+	}
 	if(*p == ':'){
 		for(t = p + 1, r = wk; *t != '\0'; t++, r++){
 			if(*t < '0' || *t > '9' || r - wk >= 5){
@@ -1969,8 +1983,8 @@ char *JIS_SJIS(char *buf, char *ret)
 			}
 		}else if(c >= 0xA1 && c <= 0xFE){
 			if((d = JIS_NEXT()) >= 0xA1 && d <= 0xFE){
-				d &= 0x7E;
-				c &= 0x7E;
+				d &= 0x7F;
+				c &= 0x7F;
 				SjisShift((int *)&c, (int *)&d);
 			}
 			*(r++) = c;
@@ -2728,15 +2742,27 @@ static BOOL HasPrefix(const char *str, const char *prefix)
 //Shift_JIS の文字列をプロセスの文字コードに変換する (以前の形式のパスワード)
 static void SjisToAcpInPlace(char *buf, int size)
 {
-	WCHAR wbuf[BUFSIZE];
+	int wlen;
+	WCHAR *wbuf;
 
-	if(GetACP() == 932 || MultiByteToWideChar(932, 0, buf, -1, wbuf, BUFSIZE) == 0){
+	if(GetACP() == 932){
 		return;
 	}
-	if(WideCharToMultiByte(CP_ACP, 0, wbuf, -1, buf, size, NULL, NULL) == 0){
-		*buf = '\0';
+	wlen = MultiByteToWideChar(932, 0, buf, -1, NULL, 0);
+	if(wlen <= 0){
+		return;
 	}
-	SecureZeroMemory(wbuf, sizeof(wbuf));
+	wbuf = (WCHAR *)LocalAlloc(LMEM_FIXED, sizeof(WCHAR) * (size_t)wlen);
+	if(wbuf == NULL){
+		return;
+	}
+	if(MultiByteToWideChar(932, 0, buf, -1, wbuf, wlen) > 0){
+		if(WideCharToMultiByte(CP_ACP, 0, wbuf, -1, buf, size, NULL, NULL) == 0){
+			*buf = '\0';
+		}
+	}
+	SecureZeroMemory(wbuf, sizeof(WCHAR) * (size_t)wlen);
+	LocalFree(wbuf);
 }
 
 BOOL EncodePassword(const char *plain, char *ret, int size)
