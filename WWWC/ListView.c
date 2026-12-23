@@ -413,6 +413,7 @@ int ListView_AddColumn(HWND hListView, char *chLvColumn, int *lColSize, struct T
 int CALLBACK CompareFunc(LPARAM lParam1, LPARAM lParam2, LPARAM lParamSort)
 {
 	char buf1[BUFSIZE], buf2[BUFSIZE];
+	char *p1, *p2;
 	char tmp1[BUFSIZE], tmp2[BUFSIZE];
 	int ret, sfg, ghed;
 
@@ -490,8 +491,11 @@ int CALLBACK CompareFunc(LPARAM lParam1, LPARAM lParam2, LPARAM lParamSort)
 			GetNumString(buf1, tmp1);
 			GetNumString(buf2, tmp2);
 
-			wsprintf(buf1, "%20ld", atol(tmp1));
-			wsprintf(buf2, "%20ld", atol(tmp2));
+			//桁数を揃えて文字列として比較する (32ビットに収まらないサイズもあるため数値にしない)
+			for(p1 = tmp1; *p1 == '0' && *(p1 + 1) != '\0'; p1++);
+			for(p2 = tmp2; *p2 == '0' && *(p2 + 1) != '\0'; p2++);
+			wsprintf(buf1, "%20s", (*p1 != '\0') ? p1 : "0");
+			wsprintf(buf2, "%20s", (*p2 != '\0') ? p2 : "0");
 		}
 	}
 
