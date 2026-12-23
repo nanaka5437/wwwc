@@ -1309,8 +1309,8 @@ static BOOL BrowserFetch(ARCHIVE_JOB *job, const char *url, char **body, long *l
 		job->BrowserError = ARCHIVE_BERR_NOTFOUND;
 		return FALSE;
 	}
-	//プロキシの認証はブラウザに渡せない
-	if(job->ProxyUser != NULL){
+	//プロキシの認証はブラウザに渡せない (Windows の設定のプロキシはブラウザが自分で処理する)
+	if(job->ProxyMode == PROXY_NAMED && job->ProxyUser != NULL){
 		job->BrowserError = ARCHIVE_BERR_PROXY;
 		return FALSE;
 	}
@@ -3075,6 +3075,12 @@ static void GetProxy(struct TPITEM *tpItemInfo, ARCHIVE_JOB *job)
 		job->ProxyMode = PROXY_NAMED;
 	}else if(flag == 0 && Proxy == PROXY_SYSTEM){
 		job->ProxyMode = PROXY_SYSTEM;
+		//更新チェックと同じく、Windows の設定のプロキシにも認証情報を使う (要求された場合にのみ送られる)
+		if(pUsePass == 1){
+			EnsureProxyPassword();
+			job->ProxyUser = WideDup(pUser);
+			job->ProxyPass = WideDup(pPass);
+		}
 		return;
 	}
 	if(px == NULL || *px == '\0'){
