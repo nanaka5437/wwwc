@@ -1519,7 +1519,8 @@ int ExecItemFile(HWND hWnd, char *FileName, char *CommandLine, struct TPITEM *tp
 	if(sei.hProcess != NULL){
 		EnableWindow(hWnd, FALSE);
 		for(;;){
-			DWORD wr = MsgWaitForMultipleObjects(1, &sei.hProcess, FALSE, INFINITE, QS_ALLINPUT);
+			//DoEvents は1件ずつ処理するため、キューに残っているメッセージでも待機を抜けるようにする
+			DWORD wr = MsgWaitForMultipleObjectsEx(1, &sei.hProcess, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
 			if(wr == WAIT_OBJECT_0 + 1){
 				DoEvents();
 			}else{

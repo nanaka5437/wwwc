@@ -106,6 +106,27 @@ Test-Case "open URL tool passes the URL to the configured browser at once" {
   Assert-Equal 0 (Stop-Wwwc $e) "exit code"
 }
 
+Test-Case "messages are handled while a synchronous tool runs" {
+  $e = New-TestEnv "tool-sync" $BinDir
+  # item menu (1) + wait for the tool to exit (256); ping runs for about 7 seconds
+  [IO.File]::WriteAllText((Join-Path $e.Data "user.ini"),
+    "[TOOLS]`r`nCnt=1`r`ntitle-0=wait`r`nFileName-0=$env:SystemRoot\System32\PING.EXE`r`nAction-0=257`r`nMenuIndex-0=-1`r`nProtocol-0=HTTP`r`nCommandLine-0=-n 8 127.0.0.1`r`nfunc-0=`r`nCtrl-0=0`r`nKey-0=`r`n", $script:Enc)
+  Set-Items $e @(ItemLine "page" (Url "/target"))
+  [void](Start-Wwwc $e)
+  Select-ListItem $e "page"; Send-Command $e $CMD_TOOL
+  Assert-True (Wait-Until { -not [WwwcWin]::IsWindowEnabled($e.Window) } 5) "the window is disabled while the tool runs"
+  Start-Sleep -Milliseconds 500
+  # posted at once: all of them have to be handled, not one for each new message
+  $lv = Get-ListHandle $e
+  foreach ($i in 1..40) { [void][WwwcWin]::PostMessage($lv, 0x1024, [IntPtr]::Zero, [IntPtr]$i) }   # LVM_SETTEXTCOLOR
+  Start-Sleep 1
+  $color = [int][WwwcWin]::SendMessage($lv, 0x1023, [IntPtr]::Zero, [IntPtr]::Zero)                 # LVM_GETTEXTCOLOR
+  Assert-True (-not [WwwcWin]::IsWindowEnabled($e.Window)) "the tool is still running"
+  Assert-Equal 40 $color "the last posted message was handled"
+  Assert-True (Wait-Until { [WwwcWin]::IsWindowEnabled($e.Window) } 15) "the window is enabled after the tool ends"
+  Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+}
+
 # Browser information is available again through the upstream UI Automation
 # implementation. Its real-browser interaction requires a manual desktop check.
 
