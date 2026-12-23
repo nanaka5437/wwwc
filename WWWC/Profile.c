@@ -258,7 +258,7 @@ BOOL profile_initialize(const TCHAR *file_path, const BOOL read_flag)
 #endif
 
 	if (read_flag == FALSE) {
-		section_info = NULL;
+		profile_free();
 		return TRUE;
 	}
 
@@ -712,7 +712,10 @@ BOOL profile_write_string(const TCHAR *section_name, const TCHAR *key_name, cons
 	TCHAR *buf, *p;
 	BOOL ret;
 
-	if (str == NULL || *str == TEXT('\0')) {
+	if (str == NULL) {
+		return profile_write_data(section_name, key_name, NULL, file_path);
+	}
+	if (*str == TEXT('\0')) {
 		return profile_write_data(section_name, key_name, TEXT(""), file_path);
 	}
 

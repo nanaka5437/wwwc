@@ -852,9 +852,10 @@ static INT_PTR CALLBACK OptionCheckProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPA
 			//共通で使用する場合のユーザ名を設定
 			//空の場合はユーザ毎の設定
 			wsprintf(buf, "%s\\%s", DefDirPath, GENERAL_INI);
-			profile_initialize(buf, TRUE);
-			profile_write_string("GENERAL", "User", GeneralUser, buf);
-			profile_flush(buf);
+			if(profile_initialize(buf, TRUE) == TRUE || GetFileAttributes(buf) == INVALID_FILE_ATTRIBUTES){
+				profile_write_string("GENERAL", "User", GeneralUser, buf);
+				profile_flush(buf);
+			}
 			profile_free();
 
 			if(gCheckFlag == 0){
