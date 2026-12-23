@@ -59,6 +59,7 @@ extern int SaveDriveCheck;
 static char *AllocItemStr(char *t, char **ret);
 static char *FieldStrCpy(char *ret, char *buf);
 static int SetExecCommandLine(HWND hWnd, char *buf, char *ret, int size, struct TPITEM *tpItemInfo);
+static BOOL CopyDirFile(HWND hWnd, char *FromFile, char *ToFile, BOOL DataFlag);
 
 
 /******************************************************************************
@@ -175,6 +176,36 @@ BOOL GetPathToFilename(char *fPath, char *ret)
 
 /******************************************************************************
 
+	CopyDirFile
+
+	ディレクトリのコピーでファイルを1つコピーする
+	(移動では呼び出し元がコピーの後に元のファイルを削除するため、失敗した場合はエラーを表示して FALSE を返す)
+
+******************************************************************************/
+
+static BOOL CopyDirFile(HWND hWnd, char *FromFile, char *ToFile, BOOL DataFlag)
+{
+	DWORD err;
+
+	if(CopyFile(FromFile, ToFile, TRUE) != FALSE){
+		return TRUE;
+	}
+	err = GetLastError();
+	//既定のアイテムのコピー (起動時) は、コピーできるものだけをコピーする
+	if(hWnd == NULL){
+		return TRUE;
+	}
+	//フォルダの情報等は、コピー先に既にあるものを残す
+	if(err == ERROR_FILE_EXISTS && DataFlag == FALSE){
+		return TRUE;
+	}
+	ErrMsg(hWnd, err, EMSG_FOLDERCOPY_TITLE);
+	return FALSE;
+}
+
+
+/******************************************************************************
+
 	CopyDirTree
 
 	ディレクトリのコピー
@@ -194,6 +225,8 @@ int CopyDirTree(HWND hWnd, char *Path, char *NewPath, char *name, char *ret)
 	char *ItemPath;
 	int cnt = 1;
 	int FromCnt, i;
+	BOOL DataFlag;
+	BOOL Failed = FALSE;
 
 	if(GetDirSerch(Path) == FALSE){
 		return -1;
@@ -246,11 +279,15 @@ int CopyDirTree(HWND hWnd, char *Path, char *NewPath, char *name, char *ret)
 		wsprintf(buf2, "%s\\%s", nPath, FindData.cFileName);
 
 		//ファイルのコピー
-		if(_stricmp(FindData.cFileName, DATAFILENAME) != 0 ||
+		DataFlag = (_stricmp(FindData.cFileName, DATAFILENAME) == 0) ? TRUE : FALSE;
+		if(DataFlag == FALSE ||
 			lstrcmpni(nPath, CuDir, lstrlen(CuDir)) != 0 ||
 			(nPath[lstrlen(CuDir)] != '\0' && nPath[lstrlen(CuDir)] != '\\' && nPath[lstrlen(CuDir)] != '/') ||
 			hWnd == NULL){
-			CopyFile(buf, buf2, TRUE);
+			if(CopyDirFile(hWnd, buf, buf2, DataFlag) == FALSE){
+				FindClose(hFindFile);
+				return -1;
+			}
 			continue;
 		}
 
@@ -258,13 +295,18 @@ int CopyDirTree(HWND hWnd, char *Path, char *NewPath, char *name, char *ret)
 		ItemPath = nPath + lstrlen(CuDir);
 		hItem = TreeView_FindItemPath(GetDlgItem(hWnd, WWWC_TREE), RootItem, ItemPath);
 		if(hItem == NULL){
-			CopyFile(buf, buf2, TRUE);
+			if(CopyDirFile(hWnd, buf, buf2, DataFlag) == FALSE){
+				FindClose(hFindFile);
+				return -1;
+			}
 			continue;
 		}
 		//転送元のファイルからアイテムリストを取得する
 		tpFromItemInfo = ReadItemList(buf, &FromCnt, NULL);
 		if(tpFromItemInfo == NULL){
-			continue;
+			MessageBox(hWnd, EMSG_FOLDERCOPY_ERR, EMSG_FOLDERCOPY_TITLE, MB_ICONSTOP);
+			FindClose(hFindFile);
+			return -1;
 		}
 		//転送先にアイテムを追加する
 		for(i = 0;i < FromCnt;i++){
@@ -275,6 +317,8 @@ int CopyDirTree(HWND hWnd, char *Path, char *NewPath, char *name, char *ret)
 			//アイテムの追加
 			if(Item_Add(hWnd, hItem, *(tpFromItemInfo + i)) != -1){
 				*(tpFromItemInfo + i) = NULL;
+			}else{
+				Failed = TRUE;
 			}
 			//コピーがキャンセルされている場合
 			if(UpdateItemFlag == UF_CANCEL){
@@ -288,6 +332,12 @@ int CopyDirTree(HWND hWnd, char *Path, char *NewPath, char *name, char *ret)
 		TreeView_FreeItem(hWnd, hItem, 1);
 
 		if(UpdateItemFlag == UF_CANCEL){
+			FindClose(hFindFile);
+			return -1;
+		}
+		//追加できなかったアイテムがある場合は、移動元を残すためエラーにする
+		if(Failed == TRUE){
+			MessageBox(hWnd, EMSG_FOLDERCOPY_ERR, EMSG_FOLDERCOPY_TITLE, MB_ICONSTOP);
 			FindClose(hFindFile);
 			return -1;
 		}
