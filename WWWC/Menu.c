@@ -449,6 +449,9 @@ static BOOL ModifyCheckMenuItem(HWND hWnd, HMENU pMenu)
 			break;
 		}
 	}
+	if(i >= WKMENU_CNT){
+		return TRUE;
+	}
 
 	if(GetFocus() == GetDlgItem(hWnd, WWWC_TREE)){
 		FolderFlag = MENUFLAG_TREEFOLDER;
