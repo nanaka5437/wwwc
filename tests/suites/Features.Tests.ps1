@@ -489,6 +489,19 @@ Test-Case "a cancelled Windows shutdown does not close WWWC" {
   if (-not $e.Process.HasExited) { Assert-Equal 0 (Stop-Wwwc $e) "exit code" }
 }
 
+Test-Case "the size column sorts sizes of 2 GB and more by value" {
+  $e = New-TestEnv "feat-sortsize" $BinDir
+  # columns: title, size (2); sorted by the second column when the folder is shown
+  [IO.File]::WriteAllText((Join-Path $e.Data "user.ini"), "[LISTVIEW]`r`nLvStyle=1`r`nLvColumn=`"2,3,`"`r`nLvAutoSort=1`r`nLvSortFlag=2`r`n", $script:Enc)
+  $sizes = [ordered]@{ a = "3000000000"; b = "5000000000"; c = "999"; d = "4000000000" }
+  Set-Items $e @($sizes.Keys | ForEach-Object { $f = (ItemLine $_ (Url "/target")) -split "`t"; $f[2] = $sizes[$_]; $f -join "`t" })
+  [void](Start-Wwwc $e)
+  [void](Wait-Until { @(Get-ListTitles $e).Count -ge 4 } 5)
+  $order = @(Get-ListTitles $e | Where-Object { $sizes.Contains($_) }) -join ","      # without the recycle bin
+  Assert-True ($order -in "c,a,d,b", "b,d,a,c") "sorted by size ($order)"
+  Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+}
+
 Test-Case "the folder path column in the main list shows the path" {
   $e = New-TestEnv "feat-pathcol" $BinDir
   Set-Items $e @(ItemLine "page" (Url "/target"))
