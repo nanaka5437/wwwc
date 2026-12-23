@@ -246,7 +246,9 @@ static int SetColmunInfo(char *Colbuf, struct TPLVCOLUMN *ColInfo)
 	r = buf;
 	for(p = Colbuf;*p != '\0';p++){
 		if(*p != ','){
-			*(r++) = *p;
+			if(r < buf + BUFSIZE - 1){
+				*(r++) = *p;
+			}
 
 		}else{
 			*r = '\0';
@@ -650,6 +652,12 @@ void ListView_MoveItem(HWND hListView, int SelectItem, int Move, int ColSize)
 	char buf[MOVEITEM_MAX_COLSIZE][BUFSIZE];
 	int i = 0;
 
+	if(ColSize <= 0){
+		return;
+	}
+	if(ColSize > MOVEITEM_MAX_COLSIZE){
+		ColSize = MOVEITEM_MAX_COLSIZE;
+	}
 	for(i = 0;i < ColSize;i++){
 		*(buf[i]) = '\0';
 	}
@@ -926,10 +934,13 @@ void ListView_UpSelectItem(HWND hListView)
 			ListView_SetItemState(hListView, i, 0, LVIS_SELECTED);
 		}
 	}
-	ListView_SetItemState(hListView,
-		ListView_GetNextItem(hListView, -1, LVIS_SELECTED), LVIS_FOCUSED, LVIS_FOCUSED);
-	ListView_EnsureVisible(hListView,
-		ListView_GetNextItem(hListView, -1, LVIS_SELECTED), TRUE);
+	{
+		int sel = ListView_GetNextItem(hListView, -1, LVNI_SELECTED);
+		if(sel != -1){
+			ListView_SetItemState(hListView, sel, LVIS_FOCUSED, LVIS_FOCUSED);
+			ListView_EnsureVisible(hListView, sel, TRUE);
+		}
+	}
 }
 
 
@@ -1048,7 +1059,7 @@ void ListView_SetStyle(HWND hWnd, int NewStyle)
 	long wl;
 
 	wl = GetWindowLong(GetDlgItem(hWnd, WWWC_LIST), GWL_STYLE);
-	wl ^= ABS(LvStyle);
+	wl &= ~LVS_TYPEMASK;
 
 	LvStyle = NewStyle;
 	SetWindowLong(GetDlgItem(hWnd, WWWC_LIST), GWL_STYLE, wl | ABS(LvStyle));

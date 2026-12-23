@@ -137,7 +137,7 @@ static int TbSetButton(TBBUTTON *tbtn, char *TBbuf)
 				break;
 			}
 			r = buf;
-		}else{
+		}else if(r < buf + BUFSIZE - 1){
 			*(r++) = *p;
 		}
 	}
@@ -162,6 +162,9 @@ static void SetTbBitmap(HWND hWnd, int id, int bitmapIndex)
 			(tbb + i)->iBitmap += bitmapIndex;
 			break;
 		}
+	}
+	if(i >= TBMAXBUTTON){
+		return;
 	}
 	SendDlgItemMessage(hWnd, WWWC_TB, TB_CHANGEBITMAP,
 		id, (LPARAM)MAKELPARAM(tbb[i].iBitmap, 0));
