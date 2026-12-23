@@ -80,8 +80,15 @@ BOOL Trim(char *buf)
 {
 	char *p, *r;
 
+	if(*buf == '\0'){
+		return TRUE;
+	}
 	//前後の空白を除いたポインタを取得
 	for(p = buf;(*p == ' ' || *p == '\t') && *p != '\0';p++);
+	if(*p == '\0'){
+		*buf = '\0';
+		return TRUE;
+	}
 	for(r = buf + lstrlen(buf) - 1; r > p && (*r == ' ' || *r == '\t'); r--);
 	*(r + 1) = '\0';
 
@@ -602,11 +609,24 @@ HANDLE TextMemToUnicode(HANDLE hText)
 		return NULL;
 	}
 	len = MultiByteToWideChar(CP_ACP, 0, buf, -1, NULL, 0);
+	if(len <= 0){
+		GlobalUnlock(hText);
+		GlobalFree(hText);
+		return NULL;
+	}
 	hMem = GlobalAlloc(GHND, sizeof(WCHAR) * (len + 1));
 	if(hMem != NULL){
 		if((wbuf = GlobalLock(hMem)) != NULL){
-			MultiByteToWideChar(CP_ACP, 0, buf, -1, wbuf, len);
-			GlobalUnlock(hMem);
+			if(MultiByteToWideChar(CP_ACP, 0, buf, -1, wbuf, len) <= 0){
+				GlobalUnlock(hMem);
+				GlobalFree(hMem);
+				hMem = NULL;
+			}else{
+				GlobalUnlock(hMem);
+			}
+		}else{
+			GlobalFree(hMem);
+			hMem = NULL;
 		}
 	}
 	GlobalUnlock(hText);
@@ -638,9 +658,16 @@ char *UnicodeMemToText(HANDLE hMem)
 		if(n == count){ GlobalUnlock(hMem); return NULL; }
 	}
 	len = WideCharToMultiByte(CP_ACP, 0, wbuf, -1, NULL, 0, NULL, NULL);
+	if(len <= 0){
+		GlobalUnlock(hMem);
+		return NULL;
+	}
 	buf = (char *)GlobalAlloc(GPTR, len + 1);
 	if(buf != NULL){
-		WideCharToMultiByte(CP_ACP, 0, wbuf, -1, buf, len, NULL, NULL);
+		if(WideCharToMultiByte(CP_ACP, 0, wbuf, -1, buf, len, NULL, NULL) <= 0){
+			GlobalFree(buf);
+			buf = NULL;
+		}
 	}
 	GlobalUnlock(hMem);
 	return buf;

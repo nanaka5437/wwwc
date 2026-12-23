@@ -122,7 +122,7 @@ static void DeleteStaleTemps(const char *Dir)
 		}
 		t.LowPart = FindData.ftLastWriteTime.dwLowDateTime;
 		t.HighPart = FindData.ftLastWriteTime.dwHighDateTime;
-		if(now.QuadPart < t.QuadPart + STALE_TEMP_AGE){
+		if(now.QuadPart < t.QuadPart || now.QuadPart - t.QuadPart < STALE_TEMP_AGE){
 			continue;
 		}
 		wsprintf(path, "%s\\%s", Dir, FindData.cFileName);
