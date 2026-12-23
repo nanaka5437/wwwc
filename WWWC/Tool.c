@@ -351,7 +351,14 @@ void ExecTool(HWND hWnd, int id, BOOL MenuFlag)
 		}
 	}
 	if(tpTreeInfo != NULL){
-		tpTreeInfo->MemFlag--;
+		if(IsTreeItem(hWnd, hItem) == TRUE){
+			tpTreeInfo = (struct TPTREE *)TreeView_GetlParam(GetDlgItem(hWnd, WWWC_TREE), hItem);
+			if(tpTreeInfo != NULL && tpTreeInfo->MemFlag > 0){
+				tpTreeInfo->MemFlag--;
+			}
+		}else{
+			tpTreeInfo = NULL;
+		}
 	}
 
 	if((ToolList[id].Action & TOOL_EXEC_SAVEFOLDER) != 0){
@@ -359,11 +366,21 @@ void ExecTool(HWND hWnd, int id, BOOL MenuFlag)
 		SendMessage(hWnd, WM_FOLDER_LOAD, 0, 0);
 	}
 
+	//WM_FOLDER_LOAD やメッセージ処理後にポインタを再検証する
+	if(IsTreeItem(hWnd, hItem) == TRUE){
+		tpTreeInfo = (struct TPTREE *)TreeView_GetlParam(GetDlgItem(hWnd, WWWC_TREE), hItem);
+	}else{
+		tpTreeInfo = NULL;
+	}
+
 	//アイコンの初期化
 	if(ToolList[id].Action & TOOL_EXEC_INITITEM){
+		ToolItemList = NULL;
 		if(MenuFlag == TRUE){
-			i = tpTreeInfo->ItemListCnt;
-			ToolItemList = Item_ProtocolSelect(tpTreeInfo->ItemList, &i, ToolList[id].Protocol);
+			if(tpTreeInfo != NULL && tpTreeInfo->ItemList != NULL){
+				i = tpTreeInfo->ItemListCnt;
+				ToolItemList = Item_ProtocolSelect(tpTreeInfo->ItemList, &i, ToolList[id].Protocol);
+			}
 		}else{
 			TmpItemList = ListView_SelectItemToMem(GetDlgItem(hWnd, WWWC_LIST), &i);
 			if(TmpItemList != NULL){
@@ -381,7 +398,7 @@ void ExecTool(HWND hWnd, int id, BOOL MenuFlag)
 		}
 	}
 	//フォルダの内容の保存
-	if(tpTreeInfo != NULL){
+	if(tpTreeInfo != NULL && IsTreeItem(hWnd, hItem) == TRUE){
 		if(hItem == TreeView_GetSelection(GetDlgItem(hWnd, WWWC_TREE))){
 			ListView_RefreshItem(GetDlgItem(hWnd, WWWC_LIST));
 		}

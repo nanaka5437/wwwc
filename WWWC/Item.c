@@ -1034,8 +1034,31 @@ int Item_Add(HWND hWnd, HTREEITEM hItem, struct TPITEM *NewItemInfo)
 			continue;
 		}
 
-		//上書き確認
+		//上書き確認 (モーダルダイアログ中のアイテム解放を防止)
+		tpTreeInfo->MemFlag++;
 		if(UpdateItemInfo(hWnd, *(tpTreeInfo->ItemList + i), NewItemInfo) == -1){
+			if(IsTreeItem(hWnd, hItem) == TRUE){
+				tpTreeInfo = (struct TPTREE *)TreeView_GetlParam(GetDlgItem(hWnd, WWWC_TREE), hItem);
+				if(tpTreeInfo != NULL && tpTreeInfo->MemFlag > 0){
+					tpTreeInfo->MemFlag--;
+				}
+			}
+			GlobalFree(tpItemList);
+			return -1;
+		}
+		if(IsTreeItem(hWnd, hItem) == FALSE){
+			GlobalFree(tpItemList);
+			return -1;
+		}
+		tpTreeInfo = (struct TPTREE *)TreeView_GetlParam(GetDlgItem(hWnd, WWWC_TREE), hItem);
+		if(tpTreeInfo == NULL){
+			GlobalFree(tpItemList);
+			return -1;
+		}
+		if(tpTreeInfo->MemFlag > 0){
+			tpTreeInfo->MemFlag--;
+		}
+		if(tpTreeInfo->ItemList == NULL || i >= tpTreeInfo->ItemListCnt || *(tpTreeInfo->ItemList + i) == NULL){
 			GlobalFree(tpItemList);
 			return -1;
 		}
