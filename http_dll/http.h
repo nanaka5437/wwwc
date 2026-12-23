@@ -162,6 +162,8 @@ BOOL ConfirmOpenURL(HWND hWnd, char *URL);
 int FileSelect(HWND hDlg,char *oFile,char *oFilter,char *oTitle,char *ret,char *def,int Index);
 
 void EnsureProxyPassword(void);
+void LockProxyPass(void);
+void UnlockProxyPass(void);
 void LoadRichEdit(void);
 
 #endif

@@ -73,6 +73,16 @@ char TimeFormat[BUFSIZE];
 
 //プロキシのパスワード (復号に DLL の読み込みを伴うため DllMain では行わず、使用する前に読み込む)
 static SRWLOCK ProxyPassLock = SRWLOCK_INIT;
+
+void LockProxyPass(void)
+{
+	AcquireSRWLockExclusive(&ProxyPassLock);
+}
+
+void UnlockProxyPass(void)
+{
+	ReleaseSRWLockExclusive(&ProxyPassLock);
+}
 static BOOL ProxyPassLoaded = FALSE;
 
 

@@ -3153,7 +3153,7 @@ void Archive_Request(HWND hWnd, struct TPITEM *tpItemInfo, BOOL Update)
 	job->Js = (GetOptionInt(tpItemInfo->Option2, OP2_ARCHIVE_JS) == 1) ? TRUE : FALSE;
 	job->Browser = (GetOptionInt(tpItemInfo->Option2, OP2_ARCHIVE_BROWSER) == 1) ? TRUE : FALSE;
 	job->Generation = Archive_GetGeneration(tpItemInfo->Option2);
-	job->TimeOutMs = (TimeOut > 0) ? TimeOut * 1000 : 0;
+	job->TimeOutMs = (TimeOut > 0) ? (DWORD)((TimeOut > 86400) ? 86400 : TimeOut) * 1000 : 0;
 	GetProxy(tpItemInfo, job);
 	//チェックと同じ User-Agent を使う
 	if(GetOptionString(tpItemInfo->Option2, ua, OP2_USERAGENT) == TRUE){
