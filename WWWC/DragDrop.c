@@ -67,6 +67,7 @@ static void CreateTreeDropFiles(HWND hWnd, HTREEITEM hItem, char *fPath, char *i
 static BOOL DragDrop_MouseMove(HWND hWnd);
 static HTREEITEM DragDrop_GetHitestFolder(HWND hWnd);
 static UINT DragDrop_ShowMenu(HWND hWnd, BOOL defFlag, DWORD Allowed);
+static BOOL IsSameOrSubPath(char *Dir, char *Path);
 
 
 /******************************************************************************
@@ -763,6 +764,29 @@ void DragDrop_GetDropItemFiles(HWND hWnd, char *buf, HTREEITEM hItem)
 
 /******************************************************************************
 
+	IsSameOrSubPath
+
+	Path が Dir と同じか Dir の中のパスか (D:\foo と D:\foobar のように名前の途中までの一致は含まない)
+
+******************************************************************************/
+
+static BOOL IsSameOrSubPath(char *Dir, char *Path)
+{
+	int len = lstrlen(Dir);
+
+	if(len == 0 || lstrcmpni(Dir, Path, len) != 0){
+		return FALSE;
+	}
+	//ドライブのルートのように区切りで終わる場合
+	if(*(Dir + len - 1) == '\\' || *(Dir + len - 1) == '/'){
+		return TRUE;
+	}
+	return (*(Path + len) == '\0' || *(Path + len) == '\\' || *(Path + len) == '/') ? TRUE : FALSE;
+}
+
+
+/******************************************************************************
+
 	DragDrop_GetDropTree
 
 	ドロップされたディレクトリを階層的に処理する
@@ -796,7 +820,7 @@ void DragDrop_GetDropTree(HWND hWnd, char *Path, HTREEITEM hItem)
 		}
 		//追加先のフォルダを含むパスの場合はエラー
 		TreeView_GetPath(GetDlgItem(hWnd, WWWC_TREE), hItem, buf, CuDir);
-		if(lstrcmpni(Path, buf, lstrlen(Path)) == 0){
+		if(IsSameOrSubPath(Path, buf) == TRUE){
 			char Msg[BUFSIZE * 2];
 
 			wsprintf(Msg, EMSG_FOLDERCOPY_SUB, fName);
