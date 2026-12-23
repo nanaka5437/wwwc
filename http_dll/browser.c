@@ -328,6 +328,9 @@ static WCHAR *FindLastSeparator(WCHAR *s, WCHAR *end)
 {
 	WCHAR *p;
 
+	if(end - s < 3){
+		return NULL;
+	}
 	for(p = end - 3; p >= s; p--){
 		if(*p == L' ' && *(p + 1) == L'-' && *(p + 2) == L' '){
 			return p;

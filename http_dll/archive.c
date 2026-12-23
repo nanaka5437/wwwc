@@ -89,6 +89,7 @@ typedef struct _ARCHIVE_JOB {
 	char *Title;
 	char Dir[MAX_PATH];
 	char Key[ARCHIVE_KEYLEN + 1];
+	int ProxyMode;
 	WCHAR *ProxyName;
 	WCHAR *ProxyUser;
 	WCHAR *ProxyPass;
@@ -962,7 +963,8 @@ static BOOL RegAppPath(HKEY root, REGSAM wow, const char *exe, char *ret, int si
 		return FALSE;
 	}
 	if(type == REG_EXPAND_SZ){
-		if(ExpandEnvironmentStrings(val, ret, size) == 0){
+		DWORD exp_len = ExpandEnvironmentStrings(val, ret, size);
+		if(exp_len == 0 || exp_len > (DWORD)size){
 			return FALSE;
 		}
 	}else{
@@ -1183,8 +1185,8 @@ static BOOL DeleteDirTree(const char *dir)
 	if(path == NULL){
 		return FALSE;
 	}
-	//ローカルのフルパスのみ \\?\ を付ける (UNC はそのまま)
-	n = (dir[0] != '\\') ? 4 : 0;
+	//ローカルのフルパス (X:\...) のみ \\?\ を付ける (UNC や相対パスはそのまま)
+	n = (((dir[0] >= 'A' && dir[0] <= 'Z') || (dir[0] >= 'a' && dir[0] <= 'z')) && dir[1] == ':' && dir[2] == '\\') ? 4 : 0;
 	if(n > 0){
 		lstrcpyW(path, L"\\\\?\\");
 	}
@@ -1364,7 +1366,7 @@ static BOOL BrowserFetch(ARCHIVE_JOB *job, const char *url, char **body, long *l
 		Buf_Str(&cmd, " --proxy-server=\"");
 		Buf_Str(&cmd, proxy);
 		Buf_Str(&cmd, "\"");
-	}else{
+	}else if(job->ProxyMode != PROXY_SYSTEM){
 		Buf_Str(&cmd, " --no-proxy-server");
 	}
 	if(job->UserAgent != NULL){
@@ -2448,8 +2450,10 @@ static void RunJob(ARCHIVE_JOB *job)
 		job->Result = ARCHIVE_RESULT_DISKFULL;
 		return;
 	}
-	job->hSession = WinHttpOpen((job->UserAgent != NULL) ? job->UserAgent : USER_AGENT, (job->ProxyName != NULL) ? WINHTTP_ACCESS_TYPE_NAMED_PROXY : WINHTTP_ACCESS_TYPE_NO_PROXY,
-		(job->ProxyName != NULL) ? job->ProxyName : WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+	job->hSession = WinHttpOpen((job->UserAgent != NULL) ? job->UserAgent : USER_AGENT,
+		(job->ProxyMode == PROXY_NAMED && job->ProxyName != NULL) ? WINHTTP_ACCESS_TYPE_NAMED_PROXY :
+		((job->ProxyMode == PROXY_SYSTEM) ? WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY : WINHTTP_ACCESS_TYPE_NO_PROXY),
+		(job->ProxyMode == PROXY_NAMED && job->ProxyName != NULL) ? job->ProxyName : WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
 	if(job->hSession == NULL){
 		job->Result = ARCHIVE_RESULT_FAILED;
 		return;
@@ -3057,17 +3061,24 @@ static void GetProxy(struct TPITEM *tpItemInfo, ARCHIVE_JOB *job)
 	char *px = NULL;
 	int pt = 0, port, flag;
 
+	job->ProxyMode = PROXY_NONE;
 	flag = GetOptionInt(tpItemInfo->Option2, OP2_NOPROXY);
 	if(flag == 0 && GetOptionInt(tpItemInfo->Option2, OP2_SETPROXY) == 1){
 		GetOptionString(tpItemInfo->Option2, ItemProxy, OP2_PROXY);
 		GetOptionString(tpItemInfo->Option2, ItemPort, OP2_PORT);
 		px = ItemProxy;
 		pt = atoi(ItemPort);
-	}else if(flag == 0 && Proxy == 1){
+		job->ProxyMode = PROXY_NAMED;
+	}else if(flag == 0 && Proxy == PROXY_NAMED){
 		px = pServer;
 		pt = pPort;
+		job->ProxyMode = PROXY_NAMED;
+	}else if(flag == 0 && Proxy == PROXY_SYSTEM){
+		job->ProxyMode = PROXY_SYSTEM;
+		return;
 	}
 	if(px == NULL || *px == '\0'){
+		job->ProxyMode = PROXY_NONE;
 		return;
 	}
 	port = GetURL(px, sv, NULL, pt, NULL, NULL);
