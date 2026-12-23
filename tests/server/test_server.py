@@ -207,6 +207,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if send_body:
                 self.wfile.write(body)
             return
+        if path == "/archive-svg":
+            # self-closing elements in an inline SVG have no content
+            body = (b'<html><head><title>svg page</title></head><body>'
+                    b'<svg><style/><script href="a.js"/><circle r="1"/></svg><p>after the svg</p>'
+                    b'<script>removed_script()</script><p>end of page</p></body></html>')
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if send_body:
+                self.wfile.write(body)
+            return
         if path.startswith("/slow"):
             time.sleep(30)
         if path.startswith("/drip"):

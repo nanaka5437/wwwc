@@ -972,7 +972,8 @@ char *Archive_RewriteHtml(const char *html, long len, const char *url, const cha
 	long nlen, clen, insertAt;
 	int cnt, i, action, type;
 	BOOL jis = FALSE;
-	BOOL endtag, over, framelocal, hdrcs;
+	BOOL endtag, over, framelocal, hdrcs, selfclose;
+	int svg = 0;
 
 	base = (char *)HeapAlloc(GetProcessHeap(), 0, ARCHIVE_URL_MAX + 1);
 	if(base == NULL){
@@ -1032,6 +1033,9 @@ char *Archive_RewriteHtml(const char *html, long len, const char *url, const cha
 					p = end;
 					continue;
 				}
+				if(svg > 0 && EqualI(name, nlen, "svg") == TRUE){
+					svg--;
+				}
 				Buf_Str(&b, "</");
 				Buf_Add(&b, name, nlen);
 				Buf_Str(&b, ">");
@@ -1050,8 +1054,19 @@ char *Archive_RewriteHtml(const char *html, long len, const char *url, const cha
 			continue;
 		}
 
-		//JavaScript を保存しない場合は script 要素を削除する (HTML5 では script の自己閉じは無効)
+		//HTML の要素では自己閉じは無効だが、SVG の中では有効 (引用符のない属性の値の最後の / は自己閉じではない)
+		selfclose = (*(te - 2) == '/' && (cnt == 0 || attr[cnt - 1].end < te - 1)) ? TRUE : FALSE;
+		if(EqualI(name, nlen, "svg") == TRUE && selfclose == FALSE){
+			svg++;
+		}
+		selfclose = (selfclose == TRUE && svg > 0) ? TRUE : FALSE;
+
+		//JavaScript を保存しない場合は script 要素を削除する
 		if(js == FALSE && EqualI(name, nlen, "script") == TRUE){
+			if(selfclose == TRUE){
+				p = te;
+				continue;
+			}
 			q = FindEndTag(te, end, "script");
 			for(; q < end && *q != '>'; q++);
 			p = (q < end) ? q + 1 : end;
@@ -1088,6 +1103,10 @@ char *Archive_RewriteHtml(const char *html, long len, const char *url, const cha
 			Buf_Str(&b, ">");
 		}
 		p = te;
+		if(selfclose == TRUE){
+			//中身がないため、続きは通常のタグとして処理する
+			continue;
+		}
 
 		//生テキストの要素
 		if(EqualI(name, nlen, "style") == TRUE){
