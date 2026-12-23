@@ -67,3 +67,25 @@ Test-Case 'archived resources are marked as downloaded and data: pages are dropp
     }
   }
 }
+
+Test-Case 'the page after a self-closing script or style in an inline SVG is archived' {
+  $e = New-TestEnv 'archive-svg' $BinDir
+  [IO.File]::WriteAllText((Join-Path $e.Bin 'wwwc.ini'), "[ARCHIVE]`r`nBrowser=0`r`n", $script:Enc)
+  Set-Items $e @(ItemLine 'svg page' (Url '/archive-svg'))
+  [void](Start-Wwwc $e)
+  Send-Command $e $CMD_ALLCHECK
+  $archive = $e.Data + '.archive'
+  $script:svgHtml = $null
+  $saved = Wait-Until {
+    $f = @(Get-ChildItem -LiteralPath $archive -Filter '*.html' -File -Recurse -ErrorAction SilentlyContinue |
+      Where-Object Name -ne 'index.html')[0]
+    if ($null -ne $f) { $script:svgHtml = Get-Content -LiteralPath $f.FullName -Raw }
+    -not [string]::IsNullOrEmpty($script:svgHtml)
+  } 15
+  Assert-True $saved 'the page was archived'
+  Start-Sleep 1
+  Assert-Equal 0 (Stop-Wwwc $e) 'exit code'
+  Assert-True ($script:svgHtml -match 'after the svg') 'the text after the SVG is kept'
+  Assert-True ($script:svgHtml -match 'end of page') 'the end of the page is kept'
+  Assert-True ($script:svgHtml -notmatch 'removed_script') 'the script after the SVG is removed'
+}
