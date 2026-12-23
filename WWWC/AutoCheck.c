@@ -901,6 +901,10 @@ static void SetAutoCheckList(HWND hDlg)
 		}else{
 			tpCheckTime = (struct TPCHECKTIME *)GlobalAlloc(GPTR, sizeof(struct TPCHECKTIME) * TimeSize);
 			if(tpCheckTime == NULL){
+				for(i = 0;i < TimeSize;i++){
+					struct TPCHECKTIME *p = (struct TPCHECKTIME *)ListView_GetlParam(GetDlgItem(hDlg, IDC_LIST_AUTOTIME), i);
+					if(p != NULL) GlobalFree(p);
+				}
 				ErrMsg(hDlg, GetLastError(), NULL);
 				return;
 			}
@@ -935,6 +939,10 @@ static void SetAutoCheckList(HWND hDlg)
 	}else{
 		tpTreeInfo->tpCheckTime = (struct TPCHECKTIME *)GlobalAlloc(GPTR, sizeof(struct TPCHECKTIME) * TimeSize);
 		if(tpTreeInfo->tpCheckTime == NULL){
+			for(i = 0;i < TimeSize;i++){
+				struct TPCHECKTIME *p = (struct TPCHECKTIME *)ListView_GetlParam(GetDlgItem(hDlg, IDC_LIST_AUTOTIME), i);
+				if(p != NULL) GlobalFree(p);
+			}
 			ErrMsg(hDlg, GetLastError(), NULL);
 			return;
 		}
