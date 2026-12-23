@@ -374,6 +374,63 @@ Test-Case "cutting an item while it is checked and pasting it into another folde
   Assert-True (-not ((Read-Utf8Text $e.ItemFile) -match "(?m)^checking`t")) "the item is removed from the first folder"
 }
 
+Test-Case "moving a folder onto a folder of the same name keeps the source when a file cannot be copied" {
+  $e = New-TestEnv "feat-movefail" $BinDir
+  Set-Items $e @(ItemLine "top" (Url "/target"))
+  $src = Join-Path $e.Data "dup"
+  $dst = Join-Path $e.Data "other\dup"
+  Write-ItemFile $src @(ItemLine "srcitem" (Url "/target"))
+  Write-ItemFile (Join-Path $src "deep") @(ItemLine "precious" (Url "/target"))
+  Write-ItemFile (Join-Path $e.Data "other") @(ItemLine "marker" (Url "/target"))
+  Write-ItemFile $dst @(ItemLine "dstitem" (Url "/target"))
+  # nothing can be created in the destination
+  $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+  icacls $dst /deny "${user}:(AD,WD)" | Out-Null
+  try {
+    [void](Start-Wwwc $e)
+    Select-TreeRoot $e "top"
+    Select-ListItem $e "dup"
+    Send-Command $e $CMD_CUT
+    Start-Sleep -Milliseconds 500
+    Select-TreeFolder $e "marker"
+    Select-ListItem $e "marker"
+    Send-Command $e $CMD_PASTE
+    Assert-True (Wait-Until { @(Get-Dialogs $e).Count -gt 0 } 5) "an error is shown"
+    Get-Dialogs $e | ForEach-Object { [void][WwwcWin]::PostMessage($_.Handle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) }
+    [void](Wait-Until { @(Get-Dialogs $e).Count -eq 0 } 5)
+    $deep = Join-Path $src "deep\Item.dat"
+    Assert-True ((Test-Path -LiteralPath $deep) -and (Read-Utf8Text $deep) -match "(?m)^precious`t") "the item that was not copied is still in the source folder"
+    Assert-True (Test-Path -LiteralPath (Join-Path $src "Item.dat")) "the source folder keeps its items"
+  } finally {
+    icacls $dst /remove:d $user | Out-Null
+  }
+  Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+}
+
+Test-Case "moving a folder onto a folder of the same name merges them" {
+  $e = New-TestEnv "feat-movemerge" $BinDir
+  Set-Items $e @(ItemLine "top" (Url "/target"))
+  $src = Join-Path $e.Data "dup"
+  $dst = Join-Path $e.Data "other\dup"
+  Write-ItemFile $src @(ItemLine "srcitem" (Url "/target"))
+  Write-ItemFile (Join-Path $src "deep") @(ItemLine "precious" (Url "/target"))
+  Write-ItemFile (Join-Path $e.Data "other") @(ItemLine "marker" (Url "/target"))
+  Write-ItemFile $dst @(ItemLine "dstitem" (Url "/target"))
+  [void](Start-Wwwc $e)
+  Select-TreeRoot $e "top"
+  Select-ListItem $e "dup"
+  Send-Command $e $CMD_CUT
+  Start-Sleep -Milliseconds 500
+  Select-TreeFolder $e "marker"
+  Select-ListItem $e "marker"
+  Send-Command $e $CMD_PASTE
+  Assert-True (Wait-Until { -not (Test-Path -LiteralPath $src) } 5) "the source folder is removed"
+  Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+  $lines = (Read-Utf8Text (Join-Path $dst "Item.dat"))
+  Assert-True ($lines -match "(?m)^srcitem`t" -and $lines -match "(?m)^dstitem`t") "the items of both folders are in the destination"
+  Assert-True ((Read-Utf8Text (Join-Path $dst "deep\Item.dat")) -match "(?m)^precious`t") "the subfolder is moved"
+}
+
 Test-Case "undo after the folder it refers to was deleted does nothing" {
   $e = New-TestEnv "feat-undostale" $BinDir
   Set-Items $e @(ItemLine "top" (Url "/top"))
