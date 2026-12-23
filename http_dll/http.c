@@ -24,6 +24,7 @@
 #ifdef THGHN
 #include <process.h>
 #endif
+#include <stdio.h>
 #include <time.h>
 #include <winhttp.h>
 
@@ -133,7 +134,7 @@ static int GetMetaString(struct TPITEM *tpItemInfo);
 static int Head_GetDate(struct TPITEM *tpItemInfo, int CmpOption, BOOL *DateRet);
 static int Head_GetSize(struct TPITEM *tpItemInfo, int CmpOption, int SetDate, BOOL *SizeRet);
 static int Get_GetSize(struct TPITEM *tpItemInfo, int CmpOption, int SetDate);
-static int Get_MD5Check(struct TPITEM *tpItemInfo, int SetDate);
+static int Get_MD5Check(struct TPITEM *tpItemInfo, int SetDate, long BodySize);
 static int HeaderFunc(HWND hWnd, struct TPITEM *tpItemInfo);
 static void SetSBText(HWND hWnd, struct TPITEM *tpItemInfo, char *msg);
 static BOOL CheckHead(struct TPHTTP *tpHTTP);
@@ -955,7 +956,7 @@ static int Get_GetSize(struct TPITEM *tpItemInfo, int CmpOption, int SetDate)
 
 ******************************************************************************/
 
-static int Get_MD5Check(struct TPITEM *tpItemInfo, int SetDate)
+static int Get_MD5Check(struct TPITEM *tpItemInfo, int SetDate, long BodySize)
 {
 	struct TPHTTP *tpHTTP;
 	char buf[BUFSIZE];
@@ -971,9 +972,9 @@ static int Get_MD5Check(struct TPITEM *tpItemInfo, int SetDate)
 	}
 
 	//ダイジェスト値の生成
-    MD5Init(&context);
-    MD5Update(&context, tpHTTP->buf + HeaderSize(tpHTTP->buf), lstrlen(tpHTTP->buf + HeaderSize(tpHTTP->buf)));
-    MD5Final(digest, &context);
+	MD5Init(&context);
+	MD5Update(&context, (unsigned char *)(tpHTTP->buf + HeaderSize(tpHTTP->buf)), (unsigned int)BodySize);
+	MD5Final(digest, &context);
 
 	for(i = 0, len = 0; i < 16; i++, len += 2){
 		wsprintf(tmp + len, "%02x", digest[i]);
@@ -1028,6 +1029,8 @@ static int HeaderFunc(HWND hWnd, struct TPITEM *tpItemInfo)
 	char *p, *r;
 	int Status;
 	int SizeRet = 0, DateRet = 0;
+	long BodySize;
+	BOOL FilterRun;
 	int CmpMsg = ST_DEFAULT;
 	int DateCheck;
 	int SizeCheck;
@@ -1152,7 +1155,13 @@ static int HeaderFunc(HWND hWnd, struct TPITEM *tpItemInfo)
 			//ヘッダからサイズを取得
 			CmpMsg |= Head_GetSize(tpItemInfo, SizeCheck, SetDate, &SizeRet);
 		}
+		//本文の長さ (Get_GetSize が Size を書き換えるため先に求める。NUL を含む場合も全体を対象にする)
+		BodySize = tpHTTP->Size - HeaderSize(tpHTTP->buf);
+		if(BodySize < 0){
+			BodySize = 0;
+		}
 		if(SizeRet == 0){
+			FilterRun = tpHTTP->FilterFlag;
 			//フィルタ処理
 			if(tpHTTP->FilterFlag == TRUE &&
 				FilterCheck(tpItemInfo->CheckURL, &tpHTTP->buf, HeaderSize(tpHTTP->buf)) == FALSE){
@@ -1166,12 +1175,16 @@ static int HeaderFunc(HWND hWnd, struct TPITEM *tpItemInfo)
 				}
 				SetDate = 1;
 			}
+			if(FilterRun == TRUE){
+				//フィルタに失敗した場合もバッファは変換後の文字列に置き換わっていることがある
+				BodySize = lstrlen(tpHTTP->buf + HeaderSize(tpHTTP->buf));
+			}
 			//HTMLのサイズを取得
 			CmpMsg |= Get_GetSize(tpItemInfo, SizeCheck, SetDate);
 		}
 		if(GetOptionInt(tpItemInfo->Option1, OP1_MD5) == 1){
 			//MD5のダイジェスト値でチェック
-			CmpMsg |= Get_MD5Check(tpItemInfo, SetDate);
+			CmpMsg |= Get_MD5Check(tpItemInfo, SetDate, BodySize);
 		}
 		//更新があった場合またはアーカイブが無い場合はアーカイブする
 		Archive_Request(hWnd, tpItemInfo, ((CmpMsg & ST_UP) != 0) ? TRUE : FALSE);
@@ -2071,7 +2084,8 @@ static BOOL BuildRequest(struct TPITEM *tpItemInfo, struct TPHTTP *tpHTTP)
 		tpHTTP->ProxyMode = (ItemProxy == TRUE) ? PROXY_NAMED : Proxy;
 	}
 	if(tpHTTP->ProxyMode == PROXY_NAMED){
-		wsprintf(proxy, "http://%s:%d", tpHTTP->SvName, tpHTTP->Port);
+		snprintf(proxy, sizeof(proxy), "http://%s:%d", tpHTTP->SvName, tpHTTP->Port);
+		proxy[sizeof(proxy) - 1] = '\0';
 		tpHTTP->ProxyName = AllocWideString(proxy);
 		if(tpHTTP->ProxyName == NULL){
 			return FALSE;
@@ -2131,7 +2145,8 @@ static BOOL BuildRequest(struct TPITEM *tpItemInfo, struct TPHTTP *tpHTTP)
 		GlobalFree(sv);
 	}
 	if(*user != '\0'){
-		wsprintf(BaseStr1, "%s:%s", user, pass);
+		snprintf(BaseStr1, sizeof(BaseStr1), "%s:%s", user, pass);
+		BaseStr1[sizeof(BaseStr1) - 1] = '\0';
 		eBase(BaseStr1, BaseStr2);
 	}
 	if(AuthFlag == TRUE && GetOptionInt(tpItemInfo->Option2, OP2_USEPASS) == 1){
@@ -2144,7 +2159,8 @@ static BOOL BuildRequest(struct TPITEM *tpItemInfo, struct TPHTTP *tpHTTP)
 			DecodePassword(epass, pass, BUFSIZE);
 			SecureZeroMemory(epass, sizeof(epass));
 		}
-		wsprintf(BaseStr1, "%s:%s", user, pass);
+		snprintf(BaseStr1, sizeof(BaseStr1), "%s:%s", user, pass);
+		BaseStr1[sizeof(BaseStr1) - 1] = '\0';
 		eBase(BaseStr1, BaseStr2);
 	}
 	SecureZeroMemory(BaseStr1, sizeof(BaseStr1));
@@ -2181,7 +2197,7 @@ static BOOL BuildRequest(struct TPITEM *tpItemInfo, struct TPHTTP *tpHTTP)
 		}
 	}
 	//キャッシュ制御
-	if(tpHTTP->ProxyName != NULL && pNoCache == 1){
+	if(tpHTTP->ProxyMode != PROXY_NONE && pNoCache == 1){
 		s = iStrCpyW(s, "\r\nPragma: no-cache\r\nCache-Control: no-cache");
 	}
 	//Referer
@@ -2490,9 +2506,8 @@ static BOOL HTTP_Request(struct TPHTTP *tpHTTP)
 		}
 		tpHTTP->Size += dwRead;
 
-		//受信データを追加 (NULを含む場合はNULまでを追加する)
+		//受信データを全バイト追加する (バイナリ/UTF-16 応答でも NUL で切り捨てない)
 		//バッファは受信バイト数 (Size) + 1 以上を確保する
-		int addLen = lstrlen((char *)pszBuffer);
 		if(tpHTTP->Size + 1 > bufCap){
 			long newCap = bufCap * 2;
 			if(newCap > MAX_RECVSIZE + 1){
@@ -2513,8 +2528,9 @@ static BOOL HTTP_Request(struct TPHTTP *tpHTTP)
 			tpHTTP->buf = wkbuf;
 			bufCap = newCap;
 		}
-		CopyMemory(tpHTTP->buf + bufLen, pszBuffer, addLen + 1);
-		bufLen += addLen;
+		CopyMemory(tpHTTP->buf + bufLen, pszBuffer, dwRead);
+		bufLen += (long)dwRead;
+		tpHTTP->buf[bufLen] = '\0';
 		HeapFree(GetProcessHeap(), 0, pszBuffer);
 		if(tpHTTP->HeadCheckFlag == FALSE && CheckHead(tpHTTP) == TRUE){
 			LeaveCriticalSection(&tpHTTP->cs);

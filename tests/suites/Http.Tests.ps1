@@ -232,3 +232,34 @@ Test-Case "HTTP/1.1 chunked body is not decoded twice" {
   $fields = ($script:Enc.GetString([IO.File]::ReadAllBytes($e.ItemFile))).TrimEnd("`r", "`n").Split("`t")
   Assert-Equal "41390559c58a863397c1d503bc92a264" $fields[15] "digest includes the first body line"
 }
+
+# MD5 of an item checked with GET and the MD5 option (saved in DLLData2)
+function Get-CheckedMd5([string]$Name, [string]$Path, [string]$NoTagSize = "0", [string]$Filter = "") {
+  $e = New-TestEnv $Name $BinDir
+  if ($Filter) { [IO.File]::WriteAllText((Join-Path $e.Bin "filter.txt"), $Filter, $script:Enc) }
+  $fields = (ItemLine "page" (Url $Path)).Split("`t")
+  $fields[9] = (@("2", "0", "0", $NoTagSize, "0", "", "", "", "1") -join ";;")
+  Set-Items $e @($fields -join "`t")
+  [void](Start-Wwwc $e); Send-Command $e $CMD_ALLCHECK
+  Wait-CheckEnd $e
+  Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+  ($script:Enc.GetString([IO.File]::ReadAllBytes($e.ItemFile))).TrimEnd("`r", "`n").Split("`t")[15]
+}
+function Get-Md5([byte[]]$Bytes) { [Convert]::ToHexString([Security.Cryptography.MD5]::HashData($Bytes)).ToLower() }
+
+Test-Case "the MD5 check covers the whole body when the size is counted without tags" {
+  $body = [Text.Encoding]::ASCII.GetBytes("<html><head><title>target page</title></head><body>ok</body></html>")
+  Assert-Equal (Get-Md5 $body) (Get-CheckedMd5 "http-md5-notag" "/target" "1") "digest"
+}
+
+Test-Case "the MD5 check covers the data after a NUL" {
+  $body = [Text.Encoding]::ASCII.GetBytes("before`0after")
+  Assert-Equal (Get-Md5 $body) (Get-CheckedMd5 "http-md5-nul" "/nul") "digest"
+}
+
+Test-Case "the MD5 check stays within the converted page when the filter does not match" {
+  # the received Shift_JIS page is replaced by its UTF-8 form also when the filter fails
+  $page = "<html><body><div>" + ("`u{3042}" * 3000) + "</div><p>`u{7D42}`u{308F}`u{308A}</p></body></html>"
+  $md5 = Get-CheckedMd5 "http-md5-filter" "/filter-sjis" "0" "S`t$(Url '/filter-sjis')`t<nomatch>`t</nomatch>`r`n"
+  Assert-Equal (Get-Md5 ([Text.Encoding]::UTF8.GetBytes($page))) $md5 "digest"
+}

@@ -27,6 +27,7 @@ Routes:
     /filter-text...
                a short page for the filter tests (FILTER_TEXT)
     /grow...   a page that is one byte longer on every request (every check finds an update)
+    /nul       a body with a NUL in the middle
     anything else: a small HTML page titled "target page" (67 bytes)
 
 usage: test_server.py <port> <logfile>
@@ -145,6 +146,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             body = TITLE_PAGES[path[7:]]
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if send_body:
+                self.wfile.write(body)
+            return
+        if path == "/nul":
+            body = b"before\0after"
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             if send_body:
