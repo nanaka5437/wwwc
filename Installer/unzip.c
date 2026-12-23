@@ -129,7 +129,7 @@ static int inflate_stored(INFLATE_STATE *s)
 	}
 	s->in_cnt += 4;
 
-	if (s->in_cnt + len > s->in_len || s->out_cnt + len > s->out_len) {
+	if (len > s->in_len - s->in_cnt || len > s->out_len - s->out_cnt) {
 		return -1;
 	}
 	CopyMemory(s->out + s->out_cnt, s->in + s->in_cnt, len);
@@ -267,7 +267,7 @@ static int inflate_codes(INFLATE_STATE *s, const HUFFMAN *lencode, const HUFFMAN
 			return -1;
 		}
 		dist = dists[symbol] + bits;
-		if ((DWORD)dist > s->out_cnt || s->out_cnt + len > s->out_len) {
+		if ((DWORD)dist > s->out_cnt || (DWORD)len > s->out_len - s->out_cnt) {
 			return -1;
 		}
 		for (; len > 0; len--) {
@@ -493,6 +493,7 @@ BOOL zip_open(const BYTE *data, const DWORD size, ZIP_ARCHIVE *za)
 	za->data = data;
 	za->size = size;
 	za->central = data + cd_offset;
+	za->central_size = cd_size;
 	return TRUE;
 }
 
@@ -503,30 +504,37 @@ BOOL zip_get_entry(const ZIP_ARCHIVE *za, const DWORD index, ZIP_ENTRY *ze)
 {
 	const BYTE *p;
 	DWORD off = (DWORD)(za->central - za->data);
+	DWORD cd_end;
 	DWORD name_len, extra_len, comment_len;
 	DWORD i;
 	UINT cp;
 	int len;
 	TCHAR *tp;
 
-	if (index >= za->count) {
+	if (index >= za->count || off > za->size || za->central_size > za->size - off) {
 		return FALSE;
 	}
+	cd_end = off + za->central_size;
 	for (i = 0; i < index; i++) {
-		if (off > za->size || za->size - off < 46 || get_dword(za->data + off) != SIG_CENTRAL) {
+		DWORD skip;
+		if (off > cd_end || cd_end - off < 46 || get_dword(za->data + off) != SIG_CENTRAL) {
 			return FALSE;
 		}
 		p = za->data + off;
-		off += 46 + get_word(p + 28) + get_word(p + 30) + get_word(p + 32);
+		skip = (DWORD)get_word(p + 28) + (DWORD)get_word(p + 30) + (DWORD)get_word(p + 32);
+		if (skip > cd_end - off - 46) {
+			return FALSE;
+		}
+		off += 46 + skip;
 	}
-	if (off > za->size || za->size - off < 46 || get_dword(za->data + off) != SIG_CENTRAL) {
+	if (off > cd_end || cd_end - off < 46 || get_dword(za->data + off) != SIG_CENTRAL) {
 		return FALSE;
 	}
 	p = za->data + off;
 	name_len = get_word(p + 28);
 	extra_len = get_word(p + 30);
 	comment_len = get_word(p + 32);
-	if (name_len + extra_len + comment_len > za->size - off - 46) {
+	if (name_len + extra_len + comment_len > cd_end - off - 46) {
 		return FALSE;
 	}
 

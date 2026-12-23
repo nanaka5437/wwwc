@@ -2031,7 +2031,13 @@ static BOOL get_uninstall_dir(TCHAR *dir_path)
 	reg_target_cnt = reg_find_install(reg_target, REG_TARGET_MAX, path);
 	if (reg_target_cnt > 0 && *path != TEXT('\0') &&
 		GetFileAttributes(path) != INVALID_FILE_ATTRIBUTES) {
+		int plen;
 		lstrcpyn(dir_path, path, MAX_PATH);
+		plen = lstrlen(dir_path);
+		while (plen > 1 && (dir_path[plen - 1] == TEXT('\\') || dir_path[plen - 1] == TEXT('/')) &&
+			!(plen == 3 && dir_path[1] == TEXT(':'))) {
+			dir_path[--plen] = TEXT('\0');
+		}
 		return TRUE;
 	}
 	return FALSE;
@@ -2202,12 +2208,16 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 			lstrcpyn(install_path, buf, MAX_PATH);
 			lstrcpyn(registered_path, buf, MAX_PATH);
 		} else {
-			if (FAILED(SHGetFolderPath(NULL, CSIDL_PROGRAM_FILES, NULL,
-				SHGFP_TYPE_CURRENT, install_path))) {
-				lstrcpy(install_path, TEXT("C:\\Program Files"));
+			{
+				TCHAR base_path[MAX_PATH];
+				if (FAILED(SHGetFolderPath(NULL, CSIDL_PROGRAM_FILES, NULL,
+					SHGFP_TYPE_CURRENT, base_path))) {
+					lstrcpyn(base_path, TEXT("C:\\Program Files"), MAX_PATH);
+				}
+				if (build_path(install_path, MAX_PATH, base_path, DEFAULT_FOLDER) == FALSE) {
+					lstrcpyn(install_path, TEXT("C:\\Program Files\\") DEFAULT_FOLDER, MAX_PATH);
+				}
 			}
-			lstrcat(install_path, TEXT("\\"));
-			lstrcat(install_path, DEFAULT_FOLDER);
 		}
 		DialogBox(hInst, MAKEINTRESOURCE(IDD_MAIN), NULL, dlg_proc);
 		sb_free(&log_buf);

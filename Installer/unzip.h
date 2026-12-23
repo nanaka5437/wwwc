@@ -24,6 +24,7 @@ typedef struct _ZIP_ARCHIVE {
 	const BYTE *data;					// ZIP全体の先頭
 	DWORD size;							// ZIP全体のサイズ
 	const BYTE *central;				// セントラルディレクトリの先頭
+	DWORD central_size;					// セントラルディレクトリのサイズ
 	DWORD count;						// エントリ数
 } ZIP_ARCHIVE;
 
