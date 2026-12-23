@@ -138,7 +138,9 @@ void SetProtocolInfo(void)
 	int ret;
 
 	for(i = 0;i < ProtocolCnt;i++){
-		tpProtocol[i].lib = LoadLibrary(tpProtocol[i].DLL);
+		if(tpProtocol[i].lib == NULL){
+			tpProtocol[i].lib = LoadLibrary(tpProtocol[i].DLL);
+		}
 
 		if(tpProtocol[i].lib == NULL){
 			continue;
