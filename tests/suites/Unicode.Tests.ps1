@@ -70,6 +70,16 @@ Test-Case "get title of pages in UTF-8, Shift_JIS, EUC-JP and ISO-2022-JP" {
   Assert-True ((Get-SavedTitles $e) -contains $TitleUtf8) "the UTF-8 title with emoji, Chinese and Korean is saved"
 }
 
+Test-Case "half-width kana in an EUC-JP page" {
+  $e = New-TestEnv "utf8-euckana" $BinDir
+  Set-Items $e @(ItemLine "kana" (Url "/title-euckana"))
+  [void](Start-Wwwc $e)
+  Select-ListItem $e "kana"; Send-Command $e ($CMD_ACTION + 6)
+  [void](Wait-Until { -not ((Get-ListTitles $e) -contains "kana") } 10)
+  Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+  Assert-Equal "$TitleJa`u{FF76}`u{FF85}" (@(Get-SavedTitles $e)[0]) "title with half-width kana"
+}
+
 Test-Case "source view of a UTF-8 page" {
   $e = New-TestEnv "utf8-source" $BinDir
   Set-Items $e @(ItemLine "src" (Url "/title-utf8"))

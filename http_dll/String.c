@@ -2037,6 +2037,10 @@ char *EUC_SJIS(char *buf, char *ret)
 			*(r++) = (char)c;
 			*(r++) = (char)d;
 			p++;
+		}else if(c == 0x8e && (d >= 0xa1 && d <= 0xdf)){
+			//半角カナ (SJISでは2バイト目のみの1バイト文字)
+			*(r++) = (char)d;
+			p++;
 		}else{
 			*(r++) = (char)c;
 		}

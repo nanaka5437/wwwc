@@ -58,6 +58,7 @@ TITLE_PAGES = {
     "sjis": page(TITLE_JA, "cp932"),
     "euc": page(TITLE_JA, "euc_jp"),
     "jis": page(TITLE_JA, "iso2022_jp"),
+    "euckana": page(TITLE_JA + "\uFF76\uFF85", "euc_jp"),         # + half-width kana (0x8E + 1 byte)
 }
 # /filter-sjis: Shift_JIS page whose UTF-8 form is much longer than the received data
 FILTER_PAGE = ("<html><body><div>" + "あ" * 3000 + "</div><p>終わり</p></body></html>").encode("cp932")
