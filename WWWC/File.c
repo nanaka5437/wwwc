@@ -247,7 +247,9 @@ int CopyDirTree(HWND hWnd, char *Path, char *NewPath, char *name, char *ret)
 
 		//ファイルのコピー
 		if(_stricmp(FindData.cFileName, DATAFILENAME) != 0 ||
-			lstrcmpni(nPath, CuDir, lstrlen(CuDir)) != 0 || hWnd == NULL){
+			lstrcmpni(nPath, CuDir, lstrlen(CuDir)) != 0 ||
+			(nPath[lstrlen(CuDir)] != '\0' && nPath[lstrlen(CuDir)] != '\\' && nPath[lstrlen(CuDir)] != '/') ||
+			hWnd == NULL){
 			CopyFile(buf, buf2, TRUE);
 			continue;
 		}
@@ -665,7 +667,7 @@ struct TPITEM **ReadItemList(char *FileName, int *cnt, HTREEITEM hItem)
 	}
 
 	//ファイルを開く
-	hFile = CreateFile(FileName, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+	hFile = CreateFile(FileName, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 	if(hFile == NULL || hFile == (HANDLE)-1){
 		return NULL;
 	}
@@ -1044,7 +1046,7 @@ int SaveItemList(HWND hWnd, char *FileName, struct TPITEM **tpItemList, int Item
 				ErrMsg(hWnd, GetLastError(), EMSG_SAVE_TITLE);
 				return -1;
 			}
-			if((SectorsPerCluster * BytesPerSectors * NumberOfFreeClusters) < (unsigned)sLen){
+			if(((ULONGLONG)SectorsPerCluster * (ULONGLONG)BytesPerSectors * (ULONGLONG)NumberOfFreeClusters) < (ULONGLONG)(unsigned)sLen){
 				MessageBox(hWnd, EMSG_DISKFULL, EMSG_SAVE_TITLE, MB_ICONERROR);
 				return -1;
 			}
@@ -1516,12 +1518,20 @@ int ExecItemFile(HWND hWnd, char *FileName, char *CommandLine, struct TPITEM *tp
 	//起動アプリが終了するまで待機する
 	if(sei.hProcess != NULL){
 		EnableWindow(hWnd, FALSE);
-		while(WaitForSingleObject(sei.hProcess, 0) == WAIT_TIMEOUT){
-			DoEvents();
+		for(;;){
+			//DoEvents は1件ずつ処理するため、キューに残っているメッセージでも待機を抜けるようにする
+			DWORD wr = MsgWaitForMultipleObjectsEx(1, &sei.hProcess, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+			if(wr == WAIT_OBJECT_0 + 1){
+				DoEvents();
+			}else{
+				break;
+			}
 		}
 		CloseHandle(sei.hProcess);
-		EnableWindow(hWnd, TRUE);
-		_SetForegroundWindow(hWnd);
+		if(IsWindow(hWnd)){
+			EnableWindow(hWnd, TRUE);
+			_SetForegroundWindow(hWnd);
+		}
 	}
 	return 0;
 }
@@ -1553,6 +1563,10 @@ HDROP CreateDropFileMem(char **FileName, int cnt)
 	}
 
 	lpDropFile = (LPDROPFILES) GlobalLock(hDrop);
+	if(lpDropFile == NULL){
+		GlobalFree(hDrop);
+		return NULL;
+	}
 	lpDropFile->pFiles = sizeof(DROPFILES);		//ファイル名のリストまでのオフセット
 	lpDropFile->pt.x = 0;
 	lpDropFile->pt.y = 0;
@@ -1561,8 +1575,18 @@ HDROP CreateDropFileMem(char **FileName, int cnt)
 
 	//構造体の後ろにファイル名のリストをコピー(ファイル名\0ファイル名\0ファイル名\0\0)
 	buf = (WCHAR *)(lpDropFile + 1);
-	for (i = 0; i < cnt; i++) {
-		buf += MultiByteToWideChar(CP_ACP, 0, *(FileName + i), -1, buf, wlen);
+	{
+		int rem = wlen;
+		for (i = 0; i < cnt; i++) {
+			int written = MultiByteToWideChar(CP_ACP, 0, *(FileName + i), -1, buf, rem);
+			if (written <= 0 || written > rem) {
+				GlobalUnlock(hDrop);
+				GlobalFree(hDrop);
+				return NULL;
+			}
+			buf += written;
+			rem -= written;
+		}
 	}
 	*buf = L'\0';
 	GlobalUnlock(hDrop);

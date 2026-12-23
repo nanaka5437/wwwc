@@ -17,6 +17,7 @@
 
 #define _INC_OLE
 #include <windows.h>
+#include <stdio.h>
 #undef	_INC_OLE
 
 #include "General.h"
@@ -214,11 +215,15 @@ static BOOL ConfirmExecItem(HWND hWnd, char *URL)
 	char *msg;
 	BOOL ret;
 
-	msg = (char *)GlobalAlloc(GPTR, lstrlen(Q_MSG_EXECITEM) + lstrlen(URL) + 1);
-	if(msg == NULL){
-		return FALSE;
+	{
+		size_t msgSize = (size_t)lstrlen(Q_MSG_EXECITEM) + (size_t)lstrlen(URL) + 1;
+		msg = (char *)GlobalAlloc(GPTR, msgSize);
+		if(msg == NULL){
+			return FALSE;
+		}
+		snprintf(msg, msgSize, Q_MSG_EXECITEM, URL);
+		msg[msgSize - 1] = '\0';
 	}
-	wsprintf(msg, Q_MSG_EXECITEM, URL);
 	ret = (MessageBox(hWnd, msg, Q_TITLE_EXECITEM, MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2) == IDYES) ? TRUE : FALSE;
 	GlobalFree(msg);
 	return ret;
