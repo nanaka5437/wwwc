@@ -1220,6 +1220,8 @@ void Clipboard_GetData(HWND hWnd)
 
 	case CF_HDROP:		//ドロップファイル
 		hClip = GetClipboardData(CF_HDROP);
+		//前回の上書き確認の結果 (キャンセルなど) を引き継がない
+		UpdateItemFlag = UF_COPY;
 		DragDrop_GetDropFiles(hWnd, hClip, TreeView_GetSelection(GetDlgItem(hWnd, WWWC_TREE)));
 		break;
 

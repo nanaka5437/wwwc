@@ -719,3 +719,28 @@ Test-Case "a folder whose path is only the beginning of the data folder's name c
   Assert-True (-not ((Get-ListTitles $e) -contains "data")) "the parent of the data folder is not added"
   Assert-Equal 0 (Stop-Wwwc $e) "exit code"
 }
+
+Test-Case "files can be pasted after an overwrite was cancelled" {
+  $e = New-TestEnv "feat-pastecancel" $BinDir
+  Set-Items $e @(ItemLine "dup" (Url "/target"))
+  Write-ItemFile (Join-Path $e.Data "sub") @((ItemLine "dup" (Url "/target")), (ItemLine "marker" (Url "/marker")))
+  $file = Join-Path $e.Dir "newfile.url"
+  [IO.File]::WriteAllText($file, "[InternetShortcut]`r`nURL=$(Url '/target')`r`n")
+  $question = { Get-Dialogs $e | Where-Object { [WwwcWin]::GetDlgItem($_.Handle, 2) -ne [IntPtr]::Zero } | Select-Object -First 1 }
+  [void](Start-Wwwc $e)
+  Select-TreeRoot $e "dup"
+  Select-ListItem $e "dup"
+  Send-Command $e 40056                                         # ID_MENUITEM_COPY
+  Start-Sleep 1
+  Select-TreeFolder $e "marker"
+  Send-Command $e $CMD_PASTE
+  Assert-True (Wait-Until { $null -ne (& $question) } 5) "the overwrite question is shown"
+  $d = & $question
+  if ($d) { [void][WwwcWin]::PostMessage($d.Handle, 0x0111, [IntPtr]2, [IntPtr]::Zero) }                              # cancel
+  Assert-True (Wait-Until { @(Get-Dialogs $e).Count -eq 0 } 5) "the question is closed"
+  # the cancellation was still in effect for the next paste of files
+  Set-ClipboardFolder $file
+  Send-Command $e $CMD_PASTE
+  Assert-True (Wait-Until { (Get-ListTitles $e) -contains "newfile" } 5) "the file is added ($((Get-ListTitles $e) -join ','))"
+  Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+}
