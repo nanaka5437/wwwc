@@ -236,6 +236,21 @@ Test-Case "HTTP settings: choose the Windows proxy settings" {
 }
 
 
+Test-Case "the META check reads values in single quotes and without quotes" {
+  $e = New-TestEnv "http-meta" $BinDir
+  $expected = [ordered]@{ double = "v 0"; single = "v 1"; bare = "v2"; mixed = "it's v3"; order = "v 4"; closed = "v5" }
+  $n = 0
+  Set-Items $e @($expected.Keys | ForEach-Object {
+    $f = (ItemLine $_ (Url "/meta-$_" "127.0.0.$($n++ % 5 + 1)")).Split("`t")
+    $f[9] = (@("2", "0", "0", "0", "1", "name", "wwwc", "content", "0") -join ";;"); $f -join "`t" })
+  $m = Get-ServerMark
+  [void](Start-Wwwc $e); Send-Command $e $CMD_ALLCHECK
+  Assert-True (Wait-Until { @((Get-ServerLog $m) -match "^GET /meta-").Count -ge $expected.Count } 15) "all pages are requested"
+  Wait-CheckEnd $e
+  Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+  foreach ($t in $expected.Keys) { Assert-Equal $expected[$t] (Get-SavedItem $e $t).Date "$t" }
+}
+
 Test-Case "HTTP/1.1 chunked body is not decoded twice" {
   $e = New-TestEnv "http-chunked" $BinDir
   # Force GET, size comparison only, and an MD5 check to read the complete body.
