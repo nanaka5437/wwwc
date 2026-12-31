@@ -699,6 +699,7 @@ struct TPITEM **ReadItemList(char *FileName, int *cnt, HTREEITEM hItem)
 	struct TPITEM **tpRetItemList;
 	struct TPITEM **tpItemList;
 	HANDLE hFile;
+	LARGE_INTEGER Size;
 	char *buf;
 	char *p;
 	long FileSize;
@@ -707,19 +708,29 @@ struct TPITEM **ReadItemList(char *FileName, int *cnt, HTREEITEM hItem)
 
 	*cnt = 0;
 
-	FileSize = GetFileSerchSize(FileName);
-	if(FileSize <= 0){
+	//ファイルを開く
+	//ファイルが無い場合だけ空のリストにする
+	//(アクセス拒否や切断を空とすると、次の保存でファイルのアイテムが失われるため)
+	hFile = CreateFile(FileName, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	if(hFile == INVALID_HANDLE_VALUE){
+		if(GetLastError() != ERROR_FILE_NOT_FOUND){
+			return NULL;
+		}
+		Size.QuadPart = 0;
+	}else if(GetFileSizeEx(hFile, &Size) == FALSE || Size.QuadPart >= LONG_MAX){
+		CloseHandle(hFile);
+		return NULL;
+	}
+	FileSize = (long)Size.QuadPart;
+	if(FileSize == 0){
+		if(hFile != INVALID_HANDLE_VALUE){
+			CloseHandle(hFile);
+		}
 		tpItemList = (struct TPITEM **)GlobalAlloc(GPTR, 0);
 		if(tpItemList == NULL){
 			abort();
 		}
 		return tpItemList;
-	}
-
-	//ファイルを開く
-	hFile = CreateFile(FileName, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-	if(hFile == NULL || hFile == (HANDLE)-1){
-		return NULL;
 	}
 	buf = (char *)GlobalAlloc(GMEM_FIXED, FileSize + 1);
 	if(buf == NULL){

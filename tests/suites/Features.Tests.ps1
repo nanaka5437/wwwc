@@ -407,6 +407,25 @@ Test-Case "moving a folder onto a folder of the same name keeps the source when 
   Assert-Equal 0 (Stop-Wwwc $e) "exit code"
 }
 
+Test-Case "a folder that cannot be listed keeps its items when it is shown and closed" {
+  $e = New-TestEnv "feat-denied" $BinDir
+  Set-Items $e @(ItemLine "top" (Url "/top"))
+  $sub = Join-Path $e.Data "sub"
+  Write-ItemFile $sub @(ItemLine "inner" (Url "/inner"))
+  $user = "*" + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+  [void](Start-Wwwc $e)
+  # FindFirstFile fails in this folder: Item.dat was taken for an empty list and saved so
+  icacls $sub /deny "${user}:(RD)" | Out-Null
+  try {
+    Select-TreeFolder $e "inner"
+    Select-TreeRoot $e "top"
+    Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+  } finally {
+    icacls $sub /remove:d $user | Out-Null
+  }
+  Assert-True ((Read-Utf8Text (Join-Path $sub "Item.dat")) -like "inner`t*") "the item is kept"
+}
+
 Test-Case "moving a folder onto a folder of the same name merges them" {
   $e = New-TestEnv "feat-movemerge" $BinDir
   Set-Items $e @(ItemLine "top" (Url "/target"))
