@@ -575,7 +575,6 @@ int GetDirChildPathLength(char *Path);
 int CopyDirTree(HWND hWnd, char *Path, char *NewPath, char *name, char *ret);
 BOOL DeleteDirTree(char *Path, BOOL AllFlag);
 void SetDirTree(HWND hTreeView, char *Path, HTREEITEM hItem);
-void CALLBACK FindTreeDir(HWND hWnd, HTREEITEM hItem, LPARAM Param);
 void SaveDirTree(HWND hTreeView, char *Path, HTREEITEM hItem);
 void mkDirStr(char *buf);
 char *LineSetItemInfo(struct TPITEM *tpItemList, char *t);
