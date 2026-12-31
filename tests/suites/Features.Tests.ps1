@@ -497,6 +497,30 @@ Test-Case "undo after the folder it refers to was deleted does nothing" {
   Assert-True (@(Get-OtherItemLines $e | Where-Object { $_ -like "inner`t*" }).Count -eq 1) "the item stays in the recycle bin"
 }
 
+Test-Case "deleting a folder does not delete the files behind a junction in it" {
+  $e = New-TestEnv "feat-junction" $BinDir
+  Set-Items $e @(ItemLine "top" (Url "/top"))
+  $sub = Join-Path $e.Data "sub"
+  Write-ItemFile $sub @(ItemLine "inner" (Url "/inner"))
+  $outside = Join-Path $e.Dir "outside"
+  Write-ItemFile $outside @(ItemLine "precious" (Url "/precious"))
+  Write-ItemFile (Join-Path $outside "deep") @(ItemLine "precious2" (Url "/precious2"))
+  New-Item -ItemType Junction -Path (Join-Path $sub "link") -Target $outside | Out-Null
+  [void](Start-Wwwc $e)
+  Select-TreeRoot $e "top"
+  Select-ListItem $e "sub"
+  [WwwcKeys]::Shift($true)
+  try {
+    Send-Command $e $CMD_DELETE
+    [void](Wait-Until { Get-Dialogs $e | Where-Object { [WwwcWin]::GetDlgItem($_.Handle, 6) -ne [IntPtr]::Zero } } 5)
+  } finally { [WwwcKeys]::Shift($false) }
+  Confirm-Yes $e
+  Assert-True (Wait-Until { -not (Test-Path -LiteralPath $sub) } 5) "the folder is deleted"
+  Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+  Assert-True (Test-Path -LiteralPath (Join-Path $outside "Item.dat")) "the file behind the junction is kept"
+  Assert-True (Test-Path -LiteralPath (Join-Path $outside "deep\Item.dat")) "the file in its subfolder is kept"
+}
+
 foreach ($deleted in @("111", "222")) {
   Test-Case "deleting one of two items with the same title and URL keeps the other ($deleted deleted)" {
     $e = New-TestEnv "feat-dup$deleted" $BinDir
