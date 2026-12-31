@@ -450,32 +450,6 @@ void SetDirTree(HWND hTreeView, char *Path, HTREEITEM hItem)
 
 /******************************************************************************
 
-	FindTreeItem
-
-	アイテムか存在するか調べる
-
-******************************************************************************/
-
-void CALLBACK FindTreeDir(HWND hWnd, HTREEITEM hItem, LPARAM Param)
-{
-	char buf[BUFSIZE];
-
-	if(hItem == RootItem || hItem == RecyclerItem){
-		return;
-	}
-
-	TreeView_GetPath(GetDlgItem(hWnd, WWWC_TREE), hItem, buf, CuDir);
-
-	if(GetDirSerch(buf) == FALSE){
-		//ツリーの削除
-		CallTreeItem(hWnd, hItem, TreeView_FreeItem, 0);
-		TreeView_DeleteItem(GetDlgItem(hWnd, WWWC_TREE), hItem);
-	}
-}
-
-
-/******************************************************************************
-
 	SaveDirTree
 
 	ツリーアイテム情報を保存

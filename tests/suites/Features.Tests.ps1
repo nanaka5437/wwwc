@@ -493,6 +493,21 @@ foreach ($deleted in @("111", "222")) {
   }
 }
 
+Test-Case "one refresh removes all folders deleted outside WWWC" {
+  $e = New-TestEnv "feat-extdelete" $BinDir
+  Set-Items $e @(ItemLine "top" (Url "/top"))
+  foreach ($n in "a", "b", "c", "d") { Write-ItemFile (Join-Path $e.Data "$n\child") @(ItemLine "in-$n" (Url "/$n")) }
+  [void](Start-Wwwc $e)
+  Select-TreeRoot $e "top"
+  foreach ($n in "a", "b", "c") { Remove-Item -Recurse -Force -LiteralPath (Join-Path $e.Data $n) }
+  Send-Command $e 40061                                         # ID_MENUITEM_REFRESH
+  # the siblings after a removed folder were skipped
+  Assert-True (Wait-Until { @(Get-ListTitles $e | Where-Object { $_ -in "a", "b", "c" }).Count -eq 0 } 5) "the deleted folders are removed ($((Get-ListTitles $e) -join ','))"
+  Assert-True ((Get-ListTitles $e) -contains "d") "the other folder stays"
+  Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+  Assert-Equal 0 @("a", "b", "c" | Where-Object { Test-Path -LiteralPath (Join-Path $e.Data $_) }).Count "the deleted folders are not created again"
+}
+
 Test-Case "negative status values are saved as 0 within the item record" {
   $e = New-TestEnv "feat-negstatus" $BinDir
   # ItemSize counts one digit for Status and CheckSt; "-1" used to write past the save buffer

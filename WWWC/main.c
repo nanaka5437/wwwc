@@ -489,7 +489,8 @@ static void WindowRefresh(HWND hWnd)
 	WaitCursor(TRUE);
 
 	SetDirTree(GetDlgItem(hWnd, WWWC_TREE), CuDir, RootItem);
-	CallTreeItem(hWnd, RootItem, FindTreeDir, 0);
+	//外部で削除されたフォルダをツリーから削除
+	TreeView_NoFileDelete(hWnd, RootItem, 0);
 
 	ListView_SetRedraw(GetDlgItem(hWnd, WWWC_LIST), LDF_NODRAW);
 	ListView_DeleteAllItems(GetDlgItem(hWnd, WWWC_LIST));
@@ -2445,7 +2446,7 @@ static LRESULT CALLBACK MainProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPa
 	//フォルダの同期
 	case WM_FOLDER_REFRESH:
 		SetDirTree(GetDlgItem(hWnd, WWWC_TREE), CuDir, RootItem);
-		CallTreeItem(hWnd, RootItem, FindTreeDir, 0);
+		TreeView_NoFileDelete(hWnd, RootItem, 0);
 		break;
 
 	//イベント処理
