@@ -284,6 +284,24 @@ function Get-CheckedMd5([string]$Name, [string]$Path, [string]$NoTagSize = "0", 
 }
 function Get-Md5([byte[]]$Bytes) { [Convert]::ToHexString([Security.Cryptography.MD5]::HashData($Bytes)).ToLower() }
 
+Test-Case "a change to a character that CompareString ignores is an update" {
+  $e = New-TestEnv "http-emojimeta" $BinDir
+  # CompareString (without flags) returns "equal" for U+1F600 and U+1F601
+  $lines = foreach ($x in @(@("changed", "`u{1F600}"), @("same", "`u{1F601}"))) {
+    $f = (ItemLine $x[0] (Url "/emoji-meta?$($x[0])")).Split("`t")
+    $f[3] = "v$($x[1])"
+    $f[9] = (@("2", "0", "0", "0", "1", "name", "wwwc", "content", "0") -join ";;"); $f -join "`t"
+  }
+  Set-Items $e $lines
+  $m = Get-ServerMark
+  [void](Start-Wwwc $e); Send-Command $e $CMD_ALLCHECK
+  Assert-True (Wait-Until { @((Get-ServerLog $m) -match "^GET /emoji-meta").Count -ge 2 } 15) "both pages are requested"
+  Wait-CheckEnd $e
+  Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+  Assert-Equal "v`u{1F601}*" (Get-SavedItem $e "changed").Date "the changed value is marked"
+  Assert-Equal "v`u{1F601}" (Get-SavedItem $e "same").Date "the same value is not marked"
+}
+
 Test-Case "the MD5 check covers the whole body when the size is counted without tags" {
   $body = [Text.Encoding]::ASCII.GetBytes("<html><head><title>target page</title></head><body>ok</body></html>")
   Assert-Equal (Get-Md5 $body) (Get-CheckedMd5 "http-md5-notag" "/target" "1") "digest"

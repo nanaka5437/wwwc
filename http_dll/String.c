@@ -446,7 +446,8 @@ int LresultCmp(char *Oldbuf, char *Newbuf)
 		/* 更新マークを除去する */
 		len--;
 	}
-	if(lstrlen(Newbuf) != len || lstrcmpn(Oldbuf, Newbuf, len) != 0){
+	/* CompareString は絵文字などの違いを無視することがあるため、バイト単位で比較する */
+	if(lstrlen(Newbuf) != len || memcmp(Oldbuf, Newbuf, len) != 0){
 		/* 更新マークを付ける */
 		lstrcat(Newbuf, "*");
 		return 1;
