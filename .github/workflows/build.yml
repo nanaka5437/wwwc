@@ -103,10 +103,20 @@ jobs:
             ${{ matrix.platform == 'x64' && 'x64/Release' || 'Release' }}/wwwc.dll
           retention-days: 14
 
-      - name: Validate upstream installer packaging
+      # packs the x86 binaries tested above, the same files as in the x86 zip
+      - name: Build the installer
         if: matrix.configuration == 'Release' && matrix.platform == 'x86'
         shell: pwsh
         run: ./Installer/build.ps1 -SkipBuild -Platform x86 -PlatformToolset $env:TOOLSET -OutDir "$env:RUNNER_TEMP/wwwc-installer"
+
+      - name: Upload the installer
+        if: matrix.configuration == 'Release' && matrix.platform == 'x86'
+        uses: actions/upload-artifact@v7
+        with:
+          name: wwwc-installer
+          path: ${{ runner.temp }}/wwwc-installer/wwwc*.exe
+          if-no-files-found: error
+          retention-days: 14
 
   # AddressSanitizer build (x64) running the same tests: a memory error in
   # WWWC or wwwc.dll fails the test where it happens.
@@ -199,6 +209,10 @@ jobs:
         run: |
           ./tools/make-package.ps1 -Platform x86 -BinDir artifacts/wwwc-x86 -OutDir dist
           ./tools/make-package.ps1 -Platform x64 -BinDir artifacts/wwwc-x64 -OutDir dist
+          # Installer/prepare.ps1 names the installer without the dots (1.6.0: wwwc160.exe)
+          $installer = "artifacts/wwwc-installer/wwwc$($env:VERSION -replace '\.').exe"
+          if (-not (Test-Path $installer)) { throw "$installer not found" }
+          Copy-Item $installer dist
 
       - name: Release notes from CHANGELOG.md
         shell: pwsh
@@ -224,5 +238,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create '${{ github.ref_name }}' (Get-ChildItem dist/*.zip).FullName `
+          gh release create '${{ github.ref_name }}' (Get-ChildItem dist/*.exe, dist/*.zip).FullName `
             --draft --verify-tag --title "WWWC $env:VERSION" --notes-file release-notes.md

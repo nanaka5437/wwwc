@@ -3,6 +3,14 @@
 Changes from the original WWWC 1.1.3 by Ohno Tomoaki. The Japanese summary for
 users is in `WWWC/readme.txt`.
 
+## Unreleased
+
+### Development
+
+- CI: the installer is kept as an artifact and attached to the draft release
+  together with the zip packages.
+- The readmes describe how to use, update and remove the zip packages.
+
 ## 1.6.0
 
 ### Upstream WWWC 1.2.1

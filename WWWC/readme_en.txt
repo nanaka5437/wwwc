@@ -22,8 +22,25 @@ Files
 
 * Installation
 
-Run the installer. The installer runs as administrator and
-installs WWWC in the WWWC folder under Program Files by default.
+Use either the installer or a ZIP file.
+
+- Installer (wwwc<version>.exe)
+  Run it to install WWWC. The installer runs as administrator and installs
+  WWWC in the WWWC folder under Program Files by default.
+  It contains the 32-bit version of WWWC, which also runs on 64-bit Windows.
+  To uninstall WWWC, use "Programs and Features" in the Control Panel
+  ("Apps" in Settings).
+
+- ZIP file (wwwc-<version>-x64.zip or wwwc-<version>-x86.zip)
+  Use x64 on 64-bit Windows and x86 on 32-bit Windows.
+  Extract the file, put the extracted folder where you like and run WWWC.exe
+  in it.
+  The settings and items are saved in the same folder, so do not put it in a
+  place that cannot be written to, such as Program Files.
+  To update WWWC, exit it and overwrite the files in the folder with all the
+  files of the new ZIP file. The settings and items are kept.
+  To remove WWWC, exit it and delete the folder. This also deletes the
+  settings and items.
 
 At startup, WWWC first checks the folder containing WWWC.exe for existing
 general.ini, wwwc.ini, filter.txt, or a user data folder. If found, those
@@ -32,8 +49,6 @@ executable in an old installation needs no manual copy to LocalAppData.
 A fresh installed copy uses %LOCALAPPDATA%\WWWC. ZIP distributions (no
 wwwc_app.ini, or portable=1) remain portable. The shortcut working directory
 does not affect this lookup. The /d: data directory override remains available.
-To uninstall WWWC, use "Programs and Features" in the Control Panel
-("Apps" in Settings).
 
 
 * Language
