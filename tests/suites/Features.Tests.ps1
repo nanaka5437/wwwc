@@ -689,6 +689,43 @@ Test-Case "long meta values are saved in full with the options after them" {
   }
 }
 
+Test-Case "an overwrite confirmed after the check has sorted the list replaces the right item" {
+  $e = New-TestEnv "feat-overwritesort" $BinDir
+  # sorted by size, also when the check ends; "dup" itself is not checked
+  [IO.File]::WriteAllText((Join-Path $e.Data "user.ini"), "[LISTVIEW]`r`nLvStyle=1`r`nLvColumn=`"2,3,`"`r`nLvAutoSort=1`r`nLvCheckEndAutoSort=1`r`nLvSortFlag=2`r`n[UPMSG]`r`nUPSnd=0`r`nUPMsg=0`r`n", $script:Enc)
+  $small = (ItemLine "small" (Url "/target")).Split("`t"); $small[2] = "1"
+  $dup = (ItemLine "dup" (Url "/dup")).Split("`t"); $dup[2] = "50"; $dup[12] = "1"
+  Set-Items $e @(($small -join "`t"), ($dup -join "`t"), (ItemLine "drip" (Url "/drip" "127.0.0.2")))
+  $new = $dup.Clone(); $new[2] = "55"
+  Write-ItemFile (Join-Path $e.Data "sub") @(($new -join "`t"), (((ItemLine "marker" (Url "/marker")).Split("`t") | ForEach-Object { $i = 0 } { if ($i++ -eq 12) { "1" } else { $_ } }) -join "`t"))
+  $order = { @(Get-ListTitles $e | Where-Object { $_ -in "small", "dup" }) -join "," }
+  $question = { Get-Dialogs $e | Where-Object { [WwwcWin]::GetDlgItem($_.Handle, 2) -ne [IntPtr]::Zero } | Select-Object -First 1 }
+  [void](Start-Wwwc $e)
+  Select-TreeFolder $e "marker"
+  Select-ListItem $e "dup"
+  Send-Command $e 40056                                         # ID_MENUITEM_COPY
+  Start-Sleep 1
+  Select-TreeRoot $e "small"
+  $m = Get-ServerMark
+  Send-Command $e $CMD_ALLCHECK
+  Assert-True (Wait-Until { (Get-ServerLog $m) -match "^GET /target " } 10) "small is checked"
+  Start-Sleep 1
+  $before = & $order
+  Select-ListItem $e "small"
+  Send-Command $e $CMD_PASTE
+  Assert-True (Wait-Until { $null -ne (& $question) } 5) "the overwrite question is shown"
+  # the end of the check sorts the list while the question is open
+  Send-Command $e 40004                                         # ID_MENUITEM_CHECKEND
+  Assert-True (Wait-Until { (& $order) -ne $before } 10) "the list is sorted ($before)"
+  $d = & $question
+  if ($d) { [void][WwwcWin]::PostMessage($d.Handle, 0x0111, [IntPtr]1, [IntPtr]::Zero) }                              # overwrite
+  Assert-True (Wait-Until { $e.Process.HasExited -or $null -eq (& $question) } 5) "the question is closed"
+  Start-Sleep 1
+  Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+  Assert-Equal "drip,dup,small" (((Get-SavedTitles $e) | Sort-Object) -join ",") "all items are kept"
+  Assert-Equal "55" "$((Get-SavedItem $e 'dup').Size)" "dup is overwritten"
+}
+
 # Copy a folder as Explorer does (Set-Clipboard has no -Path in PowerShell 7)
 function Set-ClipboardFolder([string]$Path) {
   Add-Type -AssemblyName System.Windows.Forms

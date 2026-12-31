@@ -992,6 +992,7 @@ int Item_Add(HWND hWnd, HTREEITEM hItem, struct TPITEM *NewItemInfo)
 	struct TPTREE *tpTreeInfo;
 	struct TPITEM **tpItemList;
 	struct TPITEM *tpListViewItemInfo;
+	struct TPITEM *tpToItemInfo;
 	char *p, *r;
 	int ItemCnt, i;
 	int ret = 0;
@@ -1040,8 +1041,9 @@ int Item_Add(HWND hWnd, HTREEITEM hItem, struct TPITEM *NewItemInfo)
 		}
 
 		//上書き確認 (モーダルダイアログ中のアイテム解放を防止)
+		tpToItemInfo = *(tpTreeInfo->ItemList + i);
 		tpTreeInfo->MemFlag++;
-		if(UpdateItemInfo(hWnd, *(tpTreeInfo->ItemList + i), NewItemInfo) == -1){
+		if(UpdateItemInfo(hWnd, tpToItemInfo, NewItemInfo) == -1){
 			if(IsTreeItem(hWnd, hItem) == TRUE){
 				tpTreeInfo = (struct TPTREE *)TreeView_GetlParam(GetDlgItem(hWnd, WWWC_TREE), hItem);
 				if(tpTreeInfo != NULL && tpTreeInfo->MemFlag > 0){
@@ -1063,10 +1065,19 @@ int Item_Add(HWND hWnd, HTREEITEM hItem, struct TPITEM *NewItemInfo)
 		if(tpTreeInfo->MemFlag > 0){
 			tpTreeInfo->MemFlag--;
 		}
-		if(tpTreeInfo->ItemList == NULL || i >= tpTreeInfo->ItemListCnt || *(tpTreeInfo->ItemList + i) == NULL){
-			GlobalFree(tpItemList);
+		//確認の間にチェック終了時のソートなどでアイテムの並びや数が変わることがあるため、
+		//上書きするアイテムを探し直して、アイテムリストを作り直す
+		GlobalFree(tpItemList);
+		ItemCnt = (tpTreeInfo->ItemList == NULL) ? 0 : tpTreeInfo->ItemListCnt;
+		for(i = 0; i < ItemCnt && *(tpTreeInfo->ItemList + i) != tpToItemInfo; i++);
+		if(i >= ItemCnt || Item_IsSameKey(tpToItemInfo, NewItemInfo) == FALSE){
 			return -1;
 		}
+		tpItemList = (struct TPITEM **)GlobalAlloc(GPTR, sizeof(struct TPITEM *) * (ItemCnt + 1));
+		if(tpItemList == NULL){
+			return -1;
+		}
+		CopyMemory(tpItemList, tpTreeInfo->ItemList, sizeof(struct TPITEM *) * ItemCnt);
 
 		//チェック中のアイテム
 		if((*(tpTreeInfo->ItemList + i))->IconStatus == ST_CHECK){
