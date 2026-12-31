@@ -208,6 +208,32 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if send_body:
                 self.wfile.write(body)
             return
+        if path.startswith("/archive-css"):
+            # style sheets in other character sets; a string ends with a byte of 0xE0 - 0xFC,
+            # or (Shift_JIS) with a character whose second byte is a backslash
+            text = {
+                "/archive-css-euc.css": b"\xbb\xfa",
+                "/archive-css-latin1.css": b"caf\xe9",
+                "/archive-css-sjis.css": b"\x95\x5c",
+            }.get(path)
+            if text is not None:
+                ctype = "text/css"
+                body = (b"/* " + path[13:-4].encode() + b' */.a{font-family:"' + text +
+                        b'"}.b{background:url(/pic.svg?b)}.c{font-family:"x"}')
+            else:
+                ctype = "text/html"
+                body = (b'<html><head><title>css page</title>'
+                        b'<link rel="stylesheet" href="/archive-css-euc.css">'
+                        b'<link rel="stylesheet" href="/archive-css-latin1.css">'
+                        b'<link rel="stylesheet" href="/archive-css-sjis.css">'
+                        b'</head><body>css page</body></html>')
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if send_body:
+                self.wfile.write(body)
+            return
         if path == "/archive-svg":
             # self-closing elements in an inline SVG have no content
             body = (b'<html><head><title>svg page</title></head><body>'

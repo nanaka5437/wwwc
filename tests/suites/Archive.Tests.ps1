@@ -39,6 +39,25 @@ Test-Case 'per-item archive disable keeps its field separate from the certificat
   Assert-Equal '1' $savedOptions[9] 'archive disable preserved'
 }
 
+Test-Case 'a URL after a string in an EUC-JP or Latin-1 style sheet is archived' {
+  $e = New-TestEnv 'archive-css' $BinDir
+  [IO.File]::WriteAllText((Join-Path $e.Bin 'wwwc.ini'), "[ARCHIVE]`r`nBrowser=0`r`n", $script:Enc)
+  Set-Items $e @(ItemLine 'css page' (Url '/archive-css'))
+  [void](Start-Wwwc $e)
+  Send-Command $e $CMD_ALLCHECK
+  $archive = $e.Data + '.archive'
+  # the last byte of the string was taken for a Shift_JIS lead byte and the closing quote skipped
+  $css = { @(Get-ChildItem -LiteralPath $archive -Filter '*.css' -File -Recurse -ErrorAction SilentlyContinue |
+      ForEach-Object { [Text.Encoding]::GetEncoding('iso-8859-1').GetString([IO.File]::ReadAllBytes($_.FullName)) }) }
+  Assert-True (Wait-Until { @(& $css).Count -ge 3 } 15) 'the style sheets are archived'
+  Start-Sleep 1
+  Assert-Equal 0 (Stop-Wwwc $e) 'exit code'
+  foreach ($name in 'euc', 'latin1', 'sjis') {
+    $text = @(& $css | Where-Object { $_ -match "/\* $name \*/" })[0]
+    Assert-True ($null -ne $text -and $text -match 'background:url\(' -and $text -notmatch 'url\(/pic') "$name style sheet refers to the archived image ($text)"
+  }
+}
+
 Test-Case 'archived resources are marked as downloaded and data: pages are dropped' {
   $e = New-TestEnv 'archive-res' $BinDir
   Set-Items $e @(ItemLine 'resource page' (Url '/archive-res'))
