@@ -220,6 +220,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if send_body:
                 self.wfile.write(body)
             return
+        if path == "/archive-xlink":
+            body = (b'<html><head><title>xlink page</title></head><body><p>xlink page</p>'
+                    b'<svg xmlns:xlink="http://www.w3.org/1999/xlink"><circle id="shape" r="1"/>'
+                    b'<use xlink:href="#shape"/><a xlink:href="/linked"><text>link</text></a></svg></body></html>')
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if send_body:
+                self.wfile.write(body)
+            return
         if path.startswith("/slow"):
             time.sleep(30)
         if path.startswith("/drip"):
