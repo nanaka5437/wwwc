@@ -350,6 +350,30 @@ int CopyDirTree(HWND hWnd, char *Path, char *NewPath, char *name, char *ret)
 
 /******************************************************************************
 
+	IsDirLink
+
+	他のフォルダへのリンク (ジャンクション、シンボリックリンク) か調べる
+
+******************************************************************************/
+
+static BOOL IsDirLink(char *Path)
+{
+	WIN32_FIND_DATA FindData;
+	HANDLE hFindFile;
+
+	if((hFindFile = FindFirstFile(Path, &FindData)) == INVALID_HANDLE_VALUE){
+		return FALSE;
+	}
+	FindClose(hFindFile);
+	//リンク以外の再解析ポイント (OneDrive など) は通常のフォルダとして扱う
+	return ((FindData.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 &&
+		(FindData.dwReserved0 == IO_REPARSE_TAG_MOUNT_POINT ||
+		FindData.dwReserved0 == IO_REPARSE_TAG_SYMLINK)) ? TRUE : FALSE;
+}
+
+
+/******************************************************************************
+
 	DeleteDirTree
 
 	ディレクトリの削除
@@ -366,6 +390,10 @@ BOOL DeleteDirTree(char *Path, BOOL AllFlag)
 
 	if(Path == NULL || *Path == '\0'){
 		return FALSE;
+	}
+	//リンク先の内容は削除しない (リンク自体は呼び出し元の RemoveDirectory で削除される)
+	if(IsDirLink(Path) == TRUE){
+		return TRUE;
 	}
 	wsprintf(sPath, "%s\\*", Path);
 	//中断した保存の一時ファイル (Item.da~)
