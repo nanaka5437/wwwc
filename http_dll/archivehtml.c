@@ -372,6 +372,16 @@ static void CssEmitUrl(ARCHIVE_BUF *b, const char *base, const char *prefix, con
 }
 
 
+/* Shift_JIS の2バイト文字か
+   (EUC-JP や Latin-1 の文字に続く引用符を2バイト目とみなさないよう、2バイト目も調べる) */
+static BOOL IsSjisPair(const char *p)
+{
+	unsigned char c = (unsigned char)*p;
+
+	return (((c >= 0x81 && c <= 0x9F) || (c >= 0xE0 && c <= 0xFC)) && (unsigned char)*(p + 1) >= 0x40) ? TRUE : FALSE;
+}
+
+
 /******************************************************************************
 
 	Archive_RewriteCss
@@ -409,7 +419,7 @@ char *Archive_RewriteCss(const char *css, long len, const char *base, const char
 		if(*p == '"' || *p == '\''){
 			quote = *p;
 			for(q = p + 1; q < end && *q != quote && *q != '\n'; q++){
-				if(sjis == TRUE && (((unsigned char)*q >= 0x81 && (unsigned char)*q <= 0x9F) || ((unsigned char)*q >= 0xE0 && (unsigned char)*q <= 0xFC)) && q + 1 < end){
+				if(sjis == TRUE && q + 1 < end && IsSjisPair(q) == TRUE){
 					q++;
 				}else if(*q == '\\' && q + 1 < end){
 					q++;
@@ -438,7 +448,7 @@ char *Archive_RewriteCss(const char *css, long len, const char *base, const char
 				quote = *s;
 				v = s + 1;
 				for(ve = v; ve < end && *ve != quote && *ve != '\n'; ve++){
-					if(sjis == TRUE && (((unsigned char)*ve >= 0x81 && (unsigned char)*ve <= 0x9F) || ((unsigned char)*ve >= 0xE0 && (unsigned char)*ve <= 0xFC)) && ve + 1 < end){
+					if(sjis == TRUE && ve + 1 < end && IsSjisPair(ve) == TRUE){
 						ve++;
 					}else if(*ve == '\\' && ve + 1 < end){
 						ve++;
