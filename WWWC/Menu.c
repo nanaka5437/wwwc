@@ -362,9 +362,9 @@ void SetEnableToolMenu(HWND hWnd)
 	for(i = 0;i < ToolListCnt;i++){
 		if((ToolList[i].Action & TOOL_EXEC_WINDOWMENU) != 0 &&
 			(ToolList[i].Action & TOOL_EXEC_NOTCHECK) != 0){
-			EnableMenuItem(GetSubMenu(GetMenu(hWnd), MENU_HWND_TOOL), ID_MENU_TOOL_ACTION + i, gCheckFlag);
+			EnableMenuItem(GetSubMenu(GetMenu(hWnd), MENU_HWND_TOOL), ID_WMENU_TOOL_ACTION + i, gCheckFlag);
 		}else{
-			EnableMenuItem(GetSubMenu(GetMenu(hWnd), MENU_HWND_TOOL), ID_MENU_TOOL_ACTION + i, MF_ENABLED);
+			EnableMenuItem(GetSubMenu(GetMenu(hWnd), MENU_HWND_TOOL), ID_WMENU_TOOL_ACTION + i, MF_ENABLED);
 		}
 	}
 }
