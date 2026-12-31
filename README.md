@@ -174,14 +174,14 @@ pull request, and runs the tests on the Release builds.
   the reports are kept as the artifact `asan-reports`.
 - If the runner does not have v145 (VS 2026), it builds with v143 (VS 2022)
   and shows a notice.
-- The Release binaries are kept as artifacts (`wwwc-x86` / `wwwc-x64`) for 14
-  days.
+- The Release binaries (`wwwc-x86` / `wwwc-x64`) and the installer
+  (`wwwc-installer`) are kept as artifacts for 14 days.
 
 ## Releasing
 
 1. Update the version in `version.h`, add a section for it to `CHANGELOG.md`
-   (the heading must be `## <version>`), and add the Japanese entry to the
-   update history in `WWWC/readme.txt`.
+   (the heading must be `## <version>`), and add the entries to the update
+   histories in `WWWC/readme.txt` (Japanese) and `WWWC/readme_en.txt`.
 2. Merge to `main`, then push a tag named `v<version>`:
    ```bat
    git tag v1.2.0
@@ -189,8 +189,8 @@ pull request, and runs the tests on the Release builds.
    ```
 3. The workflow builds and tests the tag, checks that the tag matches
    `version.h`, and creates a **draft** GitHub release with
-   `wwwc-<version>-x86.zip` and `wwwc-<version>-x64.zip`. Review the draft and
-   publish it by hand.
+   `wwwc-<version>-x86.zip`, `wwwc-<version>-x64.zip` and the installer
+   (`wwwc160.exe` for 1.6.0). Review the draft and publish it by hand.
 
 Each zip contains `WWWC.exe`, `wwwc.dll`, the user documents from `WWWC/`,
 `CHANGELOG.md` and the third-party licenses (`licenses/`). To make a zip
@@ -199,6 +199,10 @@ locally:
 ```bat
 pwsh tools\make-package.ps1 -Platform x64 -BinDir x64\Release -OutDir dist
 ```
+
+The installer contains the x86 binaries. `Installer\build.ps1` makes it locally.
+Do not publish an installer built that way without checking it for local paths:
+the linker writes the full path of the `.pdb` file into the executable.
 
 The binaries are not code-signed. Windows SmartScreen may warn when an
 unsigned program downloaded from the internet is run for the first time.
