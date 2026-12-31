@@ -823,6 +823,27 @@ struct TPITEM **ListView_SetListToMem(HWND hWnd, int *RetItemCnt)
 
 /******************************************************************************
 
+	ListView_SaveOrder
+
+	リストビューの並びを表示しているフォルダのアイテムリストに反映する
+
+******************************************************************************/
+
+void ListView_SaveOrder(HWND hWnd, struct TPTREE *tpTreeInfo)
+{
+	//読み込めなかったフォルダは空のリストにしない
+	//(次の保存でファイルのアイテムが失われるため)
+	if(tpTreeInfo == NULL || tpTreeInfo->ItemList == NULL){
+		return;
+	}
+	GlobalFree(tpTreeInfo->ItemList);
+	tpTreeInfo->ItemListCnt = 0;
+	tpTreeInfo->ItemList = ListView_SetListToMem(hWnd, &tpTreeInfo->ItemListCnt);
+}
+
+
+/******************************************************************************
+
 	ListView_SelectItemToMem
 
 	リストビューの選択アイテムからアイテム情報を作成
@@ -1638,11 +1659,7 @@ int ListView_MenuSort(HWND hWnd, int i)
 
 	tpTreeInfo = (struct TPTREE *)TreeView_GetlParam(GetDlgItem(hWnd, WWWC_TREE),
 		TreeView_GetSelection(GetDlgItem(hWnd, WWWC_TREE)));
-	if(tpTreeInfo != NULL){
-		GlobalFree(tpTreeInfo->ItemList);
-		tpTreeInfo->ItemListCnt = 0;
-		tpTreeInfo->ItemList = ListView_SetListToMem(hWnd, &tpTreeInfo->ItemListCnt);
-	}
+	ListView_SaveOrder(hWnd, tpTreeInfo);
 
 	WaitCursor(FALSE);
 	return 0;
