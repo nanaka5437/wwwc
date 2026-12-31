@@ -480,15 +480,19 @@ int GetURL(char *URL, char *server, char *path, int DefPort, char *user, char *p
 		return -1;
 	}
 
-	/* サーバ名を取得する */
-	for(r = server; *p != '/' && *p != '\0'; p++, r++){
+	/* サーバ名を取得する (パスが無く ? や # が続く場合もある) */
+	for(r = server; *p != '/' && *p != '?' && *p != '#' && *p != '\0'; p++, r++){
 		*r = *p;
 	}
 	*r = '\0';
 
 	if(path != NULL){
-		/* 取得するページのパスを取得する */
-		for(r = path; *p != '#' && *p != '\0'; p++, r++){
+		/* 取得するページのパスを取得する (? から始まる場合は / を補う) */
+		r = path;
+		if(*p == '?'){
+			*(r++) = '/';
+		}
+		for(; *p != '#' && *p != '\0'; p++, r++){
 			*r = *p;
 		}
 		*r = '\0';

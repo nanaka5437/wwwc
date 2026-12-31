@@ -47,6 +47,28 @@ Test-Case "redirects (303, 308, scheme-relative)" {
   }
 }
 
+Test-Case "a URL with a query or fragment and no path" {
+  $e = New-TestEnv "http-nopath" $BinDir
+  $port = $script:ServerPort
+  # ':' and '@' in the query were taken for the port and the user name
+  Set-Items $e @((ItemLine "colon" "http://127.0.0.1:${port}?x=a:b"), (ItemLine "at" "http://127.0.0.2:${port}?u=a@b"),
+    (ItemLine "hash" "http://127.0.0.3:${port}#a:b"), (ItemLine "user" "http://u:p@127.0.0.4:${port}/target?u=a@b"))
+  $m = Get-ServerMark
+  [void](Start-Wwwc $e); Send-Command $e $CMD_ALLCHECK
+  Assert-True (Wait-Until { @((Get-ServerLog $m) -match "^GET ").Count -ge 4 } 15) "all pages are requested"
+  Wait-CheckEnd $e
+  Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+  $log = Get-ServerLog $m
+  foreach ($r in "/?x=a:b", "/?u=a@b", "/", "/target?u=a@b") {
+    Assert-True (@($log | Where-Object { $_.StartsWith("GET $r ") }).Count -ge 1) "GET $r ($($log -join ' | '))"
+  }
+  foreach ($t in "colon", "at", "hash", "user") {
+    $i = Get-SavedItem $e $t
+    Assert-Equal "67" $i.Size "$t size"
+    Assert-Equal "" $i.ErrStatus "$t no error"
+  }
+}
+
 Test-Case "redirect to a non-HTTP URL is refused" {
   $e = New-TestEnv "http-301bad" $BinDir
   Set-Items $e @(ItemLine "bad" (Url "/r301bad"))
