@@ -607,6 +607,21 @@ Test-Case "a tab entered in the item title does not shift the saved fields" {
   Assert-Equal (Url "/tabbed") $saved[1] "the URL stays in its field"
 }
 
+Test-Case "a tool that does not run while checking is disabled in the window menu" {
+  $e = New-TestEnv "feat-toolmenu" $BinDir
+  # Action: window menu (2) + not while checking (2048)
+  [IO.File]::WriteAllText((Join-Path $e.Data "user.ini"), "[TOOLS]`r`nCnt=1`r`ntitle-0=tool`r`nFileName-0=cmd.exe`r`nAction-0=2050`r`nMenuIndex-0=-1`r`n", $script:Enc)
+  Set-Items $e @(ItemLine "drip" (Url "/drip"))
+  $tool = 55000                                                 # ID_WMENU_TOOL_ACTION + index
+  [void](Start-Wwwc $e)
+  Assert-True ([WwwcWin]::IsMenuItemEnabled($e.Window, $tool)) "enabled before the check"
+  Send-Command $e $CMD_ALLCHECK
+  Assert-True (Wait-Until { -not [WwwcWin]::IsMenuItemEnabled($e.Window, $tool) } 5) "disabled while checking"
+  Send-Command $e 40004                                         # ID_MENUITEM_CHECKEND
+  Assert-True (Wait-Until { [WwwcWin]::IsMenuItemEnabled($e.Window, $tool) } 10) "enabled after the check"
+  Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+}
+
 Test-Case "a cancelled Windows shutdown does not close WWWC" {
   $e = New-TestEnv "feat-endsession" $BinDir
   Set-Items $e @(ItemLine "page" (Url "/target"))
