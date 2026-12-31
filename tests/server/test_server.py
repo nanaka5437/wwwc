@@ -178,6 +178,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if send_body:
                 self.wfile.write(body)
             return
+        if path.startswith("/emoji-meta"):
+            body = "<html><head><meta charset=\"utf-8\"><meta name=\"wwwc\" content=\"v\U0001F601\"></head></html>".encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if send_body:
+                self.wfile.write(body)
+            return
         if path.startswith("/grow"):
             with GROW_LOCK:
                 GROW[0] += 1
