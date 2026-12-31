@@ -152,6 +152,24 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if send_body:
                 self.wfile.write(body)
             return
+        if path.startswith("/meta-"):
+            # the META tag of the update check in several notations
+            meta = {
+                "double": b'<META NAME="wwwc" CONTENT="v 0">',
+                "single": b"<meta name='wwwc' content='v 1'>",
+                "bare": b"<meta name=wwwc content=v2>",
+                "mixed": b"<meta name='wwwc' content=\"it's v3\">",
+                "order": b"<meta content = 'v 4' data-name='name=other' name = 'wwwc'>",
+                "closed": b"<meta name=\"wwwc\" content=\"v5\"/>",
+            }[path[6:]]
+            body = b"<html><head><title>meta</title>" + meta + b"</head></html>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if send_body:
+                self.wfile.write(body)
+            return
         if path == "/nul":
             body = b"before\0after"
             self.send_response(200)

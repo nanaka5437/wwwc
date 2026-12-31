@@ -1135,44 +1135,46 @@ long HeaderSize(char *buf)
 
 static BOOL GetTagType(char *t, char *type, char *ret)
 {
-	char *r;
+	#define IS_TAG_SPACE(c)		((c) == ' ' || (c) == '\r' || (c) == '\n' || (c) == '\t')
+	char *name, *value;
+	int NameLen, ValueLen;
+	char quote;
 
-	//type名とマッチするものを検索
+	//属性を順に調べて type名とマッチするものを検索
 	while(*t != '\0'){
-		for(; *t == ' ' || *t == '\r' || *t == '\n' || *t == '\t'; t++);
-		if(lstrcmpni(t, type, lstrlen(type)) == 0){
-			break;
+		for(; IS_TAG_SPACE(*t) || *t == '/'; t++);
+
+		//属性名
+		name = t;
+		for(; !IS_TAG_SPACE(*t) && *t != '=' && *t != '/' && *t != '\0'; t++);
+		NameLen = (int)(t - name);
+		for(; IS_TAG_SPACE(*t); t++);
+		if(*t != '='){
+			//値の無い属性
+			continue;
 		}
-		for(; *t != ' ' && *t != '\r' && *t != '\n' && *t != '\t' && *t != '\0'; t++){
-			if(*t == '\"'){
+		for(t++; IS_TAG_SPACE(*t); t++);
+
+		//値 (二重引用符、一重引用符、引用符なし)
+		if(*t == '\"' || *t == '\''){
+			quote = *(t++);
+			value = t;
+			for(; *t != quote && *t != '\0'; t++);
+			ValueLen = (int)(t - value);
+			if(*t != '\0'){
 				t++;
-				for(; *t != '\"' && *t != '\0'; t++);
-				if(*t == '\0'){
-					break;
-				}
 			}
-		}
-	}
-	if(*t == '\0'){
-		return FALSE;
-	}
-
-	t = t + lstrlen(type);
-
-	//タイプの内容を取得
-	if(*t != '\0' && (*t == ' ' || *t == '\r' || *t == '\n' || *t == '\t' || *t == '=')){
-		for(; *t != '\"' && *t != '\0'; t++);
-		if(*t == '\0'){
-			return FALSE;
+		}else{
+			value = t;
+			for(; !IS_TAG_SPACE(*t) && *t != '\0'; t++);
+			ValueLen = (int)(t - value);
 		}
 
-		t++;
-
-		for(r = ret; *t != '\"' && *t != '\0'; t++){
-			*(r++) = *t;
+		if(NameLen > 0 && NameLen == lstrlen(type) && lstrcmpni(name, type, NameLen) == 0){
+			CopyMemory(ret, value, ValueLen);
+			*(ret + ValueLen) = '\0';
+			return TRUE;
 		}
-		*r = '\0';
-		return TRUE;
 	}
 	return FALSE;
 }
