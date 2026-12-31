@@ -1,4 +1,4 @@
-WWWC Ver 1.5.2 (modified fork of nakkag/WWWC)
+WWWC Ver 1.6.0 (modified fork of nakkag/WWWC)
 ------------------------
 
 * Introduction
@@ -60,6 +60,43 @@ menu.
 
 
 * History
+
+- Ver 1.5.2 -> Ver 1.6.0 (modified fork)
+	- Merged the features of the original WWWC 1.2.0 and 1.2.1 (see below):
+	  page archives, browser information from Edge, Chrome, Firefox and
+	  Opera, English display, the installer and others.
+	- Fixed problems that could lose items or folders.
+	  - The old Item.dat is kept when saving fails or is interrupted.
+	  - Folders and settings files that cannot be read are no longer
+	    overwritten with empty contents.
+	  - Fixed a crash or the loss of another item when a check ended while
+	    WWWC asked whether to overwrite an item.
+	  - Deleting or moving an item no longer removes other items with the
+	    same title and URL, or items with a tab in the title.
+	  - The source folder is kept when copying fails while moving a folder.
+	  - Deleting a folder no longer deletes the files behind a junction.
+	- Fixed problems of the checks.
+	  - Updates that only add characters to the end of a value, such as a
+	    META value, are no longer missed.
+	  - META values in single quotes or without quotes are read.
+	  - URLs with a query and no path, and URLs with an IPv6 address, can be
+	    checked.
+	  - Fixed garbled half-width kana in EUC-JP pages.
+	  - Fixed auto checks at a set time being skipped or run twice.
+	- Fixed some folders staying in the tree after refreshing when several
+	  folders were deleted outside WWWC.
+	- Fixed files not being pasted after an overwrite was cancelled.
+	- Tools set not to run while checking are now disabled in the window menu
+	  during a check.
+	- Sizes of 2 GB and more are now sorted correctly.
+	- Fixed security-related issues.
+	- Notes for upgrading
+	  - Some items that check the size, MD5 or a META tag may be reported as
+	    updated once at the first check after upgrading.
+	  - Write "?" as "%3F" and "#" as "%23" in a user name or password in a
+	    URL.
+	  - Programs that send a command line to a running WWWC with WM_COPYDATA
+	    must set dwData to 0x57575743.
 
 - Ver 1.2.0 -> Ver 1.2.1
 	- Archive improvements
