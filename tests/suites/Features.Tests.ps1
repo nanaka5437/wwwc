@@ -431,6 +431,21 @@ Test-Case "moving a folder onto a folder of the same name merges them" {
   Assert-True ((Read-Utf8Text (Join-Path $dst "deep\Item.dat")) -match "(?m)^precious`t") "the subfolder is moved"
 }
 
+Test-Case "sorting a folder that could not be read again does not save it as empty" {
+  $e = New-TestEnv "feat-sortunread" $BinDir
+  Set-Items $e @((ItemLine "one" (Url "/one")), (ItemLine "two" (Url "/two")))
+  [void](Start-Wwwc $e)
+  $lock = [IO.File]::Open($e.ItemFile, "Open", "Read", "None")
+  try {
+    [void][WwwcWin]::SendMessage($e.Window, 0x0400 + 32, [IntPtr]::Zero, [IntPtr]::Zero)     # WM_FOLDER_LOAD
+    Assert-True (-not ((Get-ListTitles $e) -contains "one")) "the locked file is not read"
+  } finally { $lock.Dispose() }
+  Send-Command $e 40103                                         # ID_MENUITEM_AUTOSORT
+  Start-Sleep 1
+  Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+  Assert-Equal "one,two" ((Get-SavedTitles $e) -join ",") "the items are kept"
+}
+
 Test-Case "undo after the folder it refers to was deleted does nothing" {
   $e = New-TestEnv "feat-undostale" $BinDir
   Set-Items $e @(ItemLine "top" (Url "/top"))

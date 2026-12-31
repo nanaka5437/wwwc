@@ -658,11 +658,7 @@ static LRESULT ListViewHeaderNotifyProc(HWND hWnd, LPARAM lParam, struct TPLVCOL
 		//リストビューアイテムの並びをメモリに反映する
 		tpTreeInfo = (struct TPTREE *)TreeView_GetlParam(GetDlgItem(hWnd, WWWC_TREE),
 			TreeView_GetSelection(GetDlgItem(hWnd, WWWC_TREE)));
-		if(tpTreeInfo != NULL){
-			GlobalFree(tpTreeInfo->ItemList);
-			tpTreeInfo->ItemListCnt = 0;
-			tpTreeInfo->ItemList = ListView_SetListToMem(hWnd, &tpTreeInfo->ItemListCnt);
-		}
+		ListView_SaveOrder(hWnd, tpTreeInfo);
 		WaitCursor(FALSE);
 		break;
 	}
@@ -1749,11 +1745,7 @@ static LRESULT CALLBACK MainProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPa
 
 				tpTreeInfo = (struct TPTREE *)TreeView_GetlParam(GetDlgItem(hWnd, WWWC_TREE),
 					TreeView_GetSelection(GetDlgItem(hWnd, WWWC_TREE)));
-				if(tpTreeInfo != NULL){
-					GlobalFree(tpTreeInfo->ItemList);
-					tpTreeInfo->ItemListCnt = 0;
-					tpTreeInfo->ItemList = ListView_SetListToMem(hWnd, &tpTreeInfo->ItemListCnt);
-				}
+				ListView_SaveOrder(hWnd, tpTreeInfo);
 				WaitCursor(FALSE);
 			}
 			break;

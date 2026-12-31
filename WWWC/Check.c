@@ -1507,9 +1507,7 @@ void CheckEndProc(HWND hWnd)
 			SortColCnt = LvColCnt;
 			ListView_SortItems(GetDlgItem(hWnd, WWWC_LIST), CompareFunc, LvSortFlag);
 
-			GlobalFree(tpTreeInfo->ItemList);
-			tpTreeInfo->ItemListCnt = 0;
-			tpTreeInfo->ItemList = ListView_SetListToMem(hWnd, &tpTreeInfo->ItemListCnt);
+			ListView_SaveOrder(hWnd, tpTreeInfo);
 			WaitCursor(FALSE);
 		}
 	}

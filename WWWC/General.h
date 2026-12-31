@@ -709,6 +709,7 @@ int ListView_GetMemToIndex(HWND hListView, struct TPITEM *tpItemInfo);
 LPARAM ListView_GetlParam(HWND hListView, int i);
 void ListView_SetlParam(HWND hListView, int i, LPARAM lParam);
 struct TPITEM **ListView_SetListToMem(HWND hWnd, int *RetItemCnt);
+void ListView_SaveOrder(HWND hWnd, struct TPTREE *tpTreeInfo);
 struct TPITEM **ListView_SelectItemToMem(HWND hListView, int *cnt);
 int ListView_GetHiTestItem(HWND hListView);
 void ListView_SwitchSelectItem(HWND hListView);
