@@ -681,6 +681,25 @@ Test-Case "a backslash in an item comment is kept by the HTTP properties" {
   Assert-Equal 'see C:\\new\nnext' (Get-ItemFields $e "note")[11] "comment after OK"
 }
 
+Test-Case "an item with a tab in its title is kept when another item is deleted" {
+  $e = New-TestEnv "feat-tabdelete" $BinDir
+  Set-Items $e @((ItemLine "first" (Url "/first")), (ItemLine "second" (Url "/second")))
+  [void](Start-Wwwc $e)
+  $sheet = Open-ItemProperties $e "first"
+  if ($sheet) {
+    $page = Select-PropertyPage $sheet 0
+    [void][WwwcWin]::SendMessageText([WwwcWin]::GetDlgItem($page, 1000), 0x000C, [IntPtr]::Zero, "fir`tst")            # title
+    Close-ItemProperties $sheet
+  }
+  # the tab is saved as a space: the item was not found in Item.dat and removed with the deleted one
+  Select-ListItem $e "second"
+  Send-Command $e $CMD_DELETE
+  Confirm-Yes $e
+  Assert-True (Wait-Until { -not ((Get-ListTitles $e) -contains "second") } 5) "the other item is deleted"
+  Assert-Equal 0 (Stop-Wwwc $e) "exit code"
+  Assert-Equal "fir st" ((Get-SavedTitles $e) -join ",") "the item with the tab is kept"
+}
+
 Test-Case "a ';;' typed in an option value does not shift the later option fields" {
   $e = New-TestEnv "prop-separator" $BinDir
   Set-Items $e @(ItemLine "sep" (Url "/target"))

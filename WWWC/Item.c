@@ -566,9 +566,19 @@ void Item_CopyMainRefreshContent(HWND hWnd, struct TPITEM **tpItemList, int cnt)
 
 ******************************************************************************/
 
+/* 保存する時の文字 (File.c の FieldStrCpy と同じく、タブと改行は空白になる) */
+static char SavedChar(char c)
+{
+	return (c == '\t' || c == '\r' || c == '\n') ? ' ' : c;
+}
+
+/* 保存した内容と比べるため、保存すると同じになる文字列は等しいとみなす */
 static int StrCmpNull(const char *a, const char *b)
 {
-	return strcmp((a == NULL) ? "" : a, (b == NULL) ? "" : b);
+	if(a == NULL) a = "";
+	if(b == NULL) b = "";
+	for(; *a != '\0' && SavedChar(*a) == SavedChar(*b); a++, b++);
+	return (unsigned char)SavedChar(*a) - (unsigned char)SavedChar(*b);
 }
 
 BOOL Item_IsSameKey(struct TPITEM *a, struct TPITEM *b)
