@@ -652,9 +652,9 @@ static int AttrAction(const char *tag, long tlen, ATTR *attr, int cnt, ATTR *a, 
 		if(EqualI(tag, tlen, "iframe") == TRUE && EqualI(a->name, a->nlen, "srcdoc") == TRUE){
 			return A_RENAME;
 		}
-		if(EqualI(a->name, a->nlen, "xlink:href") == TRUE){
-			return (a->val != NULL) ? A_URL : A_NONE;
-		}
+	}
+	if(EqualI(a->name, a->nlen, "xlink:href") == TRUE){
+		return (a->val != NULL) ? A_URL : A_NONE;
 	}
 	if(EqualI(a->name, a->nlen, "style") == TRUE){
 		return (a->val != NULL) ? A_STYLE : A_NONE;

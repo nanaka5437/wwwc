@@ -108,3 +108,23 @@ Test-Case 'the page after a self-closing script or style in an inline SVG is arc
   Assert-True ($script:svgHtml -match 'end of page') 'the end of the page is kept'
   Assert-True ($script:svgHtml -notmatch 'removed_script') 'the script after the SVG is removed'
 }
+
+foreach ($js in '0', '1') {
+  Test-Case "a relative xlink:href is made absolute in the archive (JavaScript option $js)" {
+    $e = New-TestEnv "archive-xlink$js" $BinDir
+    [IO.File]::WriteAllText((Join-Path $e.Bin 'wwwc.ini'), "[ARCHIVE]`r`nBrowser=0`r`n", $script:Enc)
+    $options = @('0', '', '', '', '0', '', '', '', '0', '0', '0', '0', $js, '1', '')
+    Set-Items $e @(ItemLine 'xlink page' (Url '/archive-xlink') ($options -join ';;'))
+    [void](Start-Wwwc $e)
+    Send-Command $e $CMD_ALLCHECK
+    $archive = $e.Data + '.archive'
+    $page = { @(Get-ChildItem -LiteralPath $archive -Filter '*.html' -File -Recurse -ErrorAction SilentlyContinue |
+        Where-Object Name -ne 'index.html' | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw } | Where-Object { $_ -match 'xlink page' })[0] }
+    Assert-True (Wait-Until { $null -ne (& $page) } 15) 'the page was archived'
+    Start-Sleep 1
+    Assert-Equal 0 (Stop-Wwwc $e) 'exit code'
+    $html = "$(& $page)"
+    Assert-True ($html.Contains("xlink:href=`"$(Url '/linked')`"")) "the link is absolute ($html)"
+    Assert-True ($html.Contains('xlink:href="#shape"')) 'a reference in the page is kept'
+  }
+}
