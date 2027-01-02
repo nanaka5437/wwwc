@@ -306,6 +306,7 @@
     <None Include="res\cur00001.cur" />
     <None Include="res\cursor1.cur" />
   </ItemGroup>
+  <Import Project="..\tools\revision.targets" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

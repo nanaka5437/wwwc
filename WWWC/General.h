@@ -49,7 +49,7 @@
 #define IS_LEAD_BYTE(p)				(IsDBCSLeadByte((BYTE)*(p)) == TRUE && *((p) + 1) != '\0')
 
 #define APP_NAME					"WWWC"
-#define APP_VERSION					WWWC_VERSION_STR
+#define APP_VERSION					WWWC_VERSION_DISPLAY_STR
 #ifdef _WIN64
 #define APP_PLATFORM				" (x64)"
 #else
