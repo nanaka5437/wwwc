@@ -45,7 +45,7 @@ Third-party software in WWWC $Version
 win32-darkmodelib
   Used for the dark mode. Licensed under the Mozilla Public License 2.0
   (some files under the MIT License); see darkmodelib-*.md in this folder.
-  Source code: https://github.com/ozone10/win32-darkmodelib
+  Source code: https://github.com/nanaka5437/win32-darkmodelib
   Version used: commit $commit (not modified)
 
 RSA Data Security, Inc. MD5 Message-Digest Algorithm

@@ -275,7 +275,7 @@ dark mode is on (an older WWWC returns 0).
 
 ## Third-party software
 
-- [win32-darkmodelib](https://github.com/ozone10/win32-darkmodelib)
+- [win32-darkmodelib](https://github.com/nanaka5437/win32-darkmodelib)
   (`third_party/darkmodelib`, git submodule): used for dark mode. MPL-2.0
   (some files MIT). The license texts are `LICENSE.md`, `LICENSE-MIT.md` and
   `docs/LICENSE-*.md` in the submodule; the release zips include them.
